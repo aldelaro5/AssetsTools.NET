@@ -70,7 +70,7 @@ AssetFileInfo beeController = controllers.Single(x => x.PathId == 8008);
 AssetTypeValueField beeControllerBaseField = manager.GetBaseField(resourcesFileInstance, beeController);
 AssetTypeValueField controllerPrototype = beeControllerBaseField.Clone();
 AssetTypeValueField blendTreeConstantClonedPrototype = MakeBlendTreeConstantPrototype(controllerPrototype);
-MakePrototype(controllerPrototype);
+MakeControllerPrototype(controllerPrototype);
 
 foreach (AssetTypeValueField data in resourcesContainers.Children)
 {
@@ -103,13 +103,6 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
     newFile.AssetInfos.Add(newFileInfo);
 }
 
-AssetFileInfo beeIdleClip = clips.Single(x => x.PathId == 4776);
-AssetTypeValueField beeIdleClipBaseField = manager.GetBaseField(resourcesFileInstance, beeIdleClip);
-AssetTypeValueField clipPrototype = beeIdleClipBaseField.Clone();
-// AssetTypeValueField blendTreeConstantClonedPrototype = MakeBlendTreeConstantPrototype(controllerPrototype);
-// MakePrototype(controllerPrototype);
-
-Dictionary<string, uint> cachedPropertyNames = new() { { string.Empty, 0 } };
 Dictionary<uint, string> cachedChecksums = new() { { 0, string.Empty } };
 foreach (AssetFileInfo animatorFile in resourcesFile.GetAssetsOfType(AssetClassID.Animator))
 {
@@ -121,6 +114,11 @@ foreach (AssetFileInfo animatorFile in resourcesFile.GetAssetsOfType(AssetClassI
     AssetTypeValueField gameObject = manager.GetBaseField(resourcesFileInstance, gameObjectFile);
     AddGameObjectPathsToCacheRecursive(gameObject, "");
 }
+
+AssetFileInfo beeIdleClip = clips.Single(x => x.PathId == 4776);
+AssetTypeValueField beeIdleClipBaseField = manager.GetBaseField(resourcesFileInstance, beeIdleClip);
+AssetTypeValueField clipPrototype = beeIdleClipBaseField.Clone();
+MakeClipPrototype(clipPrototype);
 
 foreach (AssetTypeValueField data in resourcesContainers.Children)
 {
@@ -158,16 +156,16 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
     File.WriteAllText(outputPath, json);
 
     AssetTypeValueField newClip = clipPrototype.Clone();
-    // newEditableClip.SerializeToUnity(newClip, blendTreeConstantClonedPrototype);
+    AnimationClipSerializer.SerializeToUnity(newEditableClip, newClip);
     // WireAnimationClipPPtr(newClip, clipBaseField);
     
-    // AssetFileInfo newFileInfo = AssetFileInfo.Create(
-    //     newFile,
-    //     pathId,
-    //     (int)AssetClassID.AnimationClip,
-    //     classPackageFile.GetClassDatabase(globalManagersFile.Metadata.UnityVersion));
-    // newFileInfo.SetNewData(newClip);
-    // newFile.AssetInfos.Add(newFileInfo);
+    AssetFileInfo newFileInfo = AssetFileInfo.Create(
+        newFile,
+        pathId,
+        (int)AssetClassID.AnimationClip,
+        classPackageFile.GetClassDatabase(globalManagersFile.Metadata.UnityVersion));
+    newFileInfo.SetNewData(newClip);
+    newFile.AssetInfos.Add(newFileInfo);
 }
 
 AssetBundleDirectoryInfo bundleDirectoryInfo = AssetBundleDirectoryInfo.Create("VenusRootLoader.assets", true);
@@ -222,7 +220,6 @@ void AddGameObjectPathsToCacheRecursive(AssetTypeValueField parentGameObject, st
             : $"{parentPath}/{childName}";
         uint pathHash = Crc32Algorithm.HashUTF8(path);
         cachedChecksums[pathHash] = path;
-        cachedPropertyNames[path] = pathHash;
         AddGameObjectPathsToCacheRecursive(childGameObject, path);
     }
 }
@@ -232,7 +229,7 @@ AssetTypeValueField MakeBlendTreeConstantPrototype(AssetTypeValueField controlle
     return controllerBaseField["m_Controller"]["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"][0]["data"]["m_BlendTreeConstantArray"]["Array"][0].Clone();
 }
 
-void MakePrototype(AssetTypeValueField controllerBaseField)
+void MakeControllerPrototype(AssetTypeValueField controllerBaseField)
 {
     controllerBaseField["m_Name"].AsString = "";
     controllerBaseField["m_TOS"]["Array"].Children.Clear();
@@ -243,6 +240,34 @@ void MakePrototype(AssetTypeValueField controllerBaseField)
     controllerBaseField["m_Controller"]["m_DefaultValues"]["data"]["m_BoolValues"]["Array"].Children.Clear();
     controllerBaseField["m_Controller"]["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"].Children.Clear();
     controllerBaseField["m_AnimationClips"]["Array"].Children.Clear();
+}
+
+void MakeClipPrototype(AssetTypeValueField clipBaseField)
+{
+    clipBaseField["m_Name"].AsString = "";
+    clipBaseField["m_MuscleClipSize"].AsUInt = 0;
+    clipBaseField["m_HasGenericRootTransform"].AsBool = false;
+    clipBaseField["m_Events"]["Array"].Children.Clear();
+    
+    clipBaseField["m_ClipBindingConstant"]["genericBindings"]["Array"].Children.Clear();
+    clipBaseField["m_ClipBindingConstant"]["pptrCurveMapping"]["Array"].Children.Clear();
+    
+    clipBaseField["m_MuscleClip"]["m_AverageSpeed"]["x"].AsFloat = Single.NaN;
+    clipBaseField["m_MuscleClip"]["m_AverageSpeed"]["y"].AsFloat = Single.NaN;
+    clipBaseField["m_MuscleClip"]["m_AverageSpeed"]["z"].AsFloat = Single.NaN;
+    clipBaseField["m_MuscleClip"]["m_StopTime"].AsFloat = 0f;
+    clipBaseField["m_MuscleClip"]["m_AverageAngularSpeed"].AsFloat = Single.NaN;
+    clipBaseField["m_MuscleClip"]["m_ValueArrayDelta"]["Array"].Children.Clear();
+    clipBaseField["m_MuscleClip"]["m_LoopTime"].AsBool = false;
+    
+    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["data"]["Array"].Children.Clear();
+    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["curveCount"].AsUInt = 0;
+    
+    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_ConstantClip"]["Array"].Children.Clear();
+    
+    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_FrameCount"].AsInt = 0;
+    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_SampleRate"].AsFloat = 0;
+    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_BeginTime"].AsFloat = 0;
 }
 
 void WireAnimationClipPPtr(AssetTypeValueField prototype, AssetTypeValueField original)
