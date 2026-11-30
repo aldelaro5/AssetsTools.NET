@@ -37,4 +37,24 @@ public class EditableAnimationEvent
         EditableAnimationEvent newAnimationEvent = new(time, methodName, parameter);
         return newAnimationEvent;
     }
+
+    internal void SerializeToUnity(AssetTypeValueField animationEvent)
+    {
+        animationEvent["time"].AsFloat = TimeInSeconds;
+        animationEvent["functionName"].AsString = MethodName;
+        switch (Parameter)
+        {
+            case null:
+                break;
+            case float f:
+                animationEvent["floatParameter"].AsFloat = f;
+                break;
+            case int i:
+                animationEvent["intParameter"].AsInt = i;
+                break;
+            case string s:
+                animationEvent["data"].AsString = s;
+                break;
+        }
+    }
 }
