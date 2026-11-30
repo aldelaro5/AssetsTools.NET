@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace HelloWorld.Clip;
 
 public enum TransformCurveType
@@ -27,8 +25,6 @@ public closed class EditableAnimationCurve
 public class EditableAnimationTransformCurve : EditableAnimationCurve
 {
     public TransformCurveType CurveType { get; set; }
-    internal Vector3 NextInSlope { get; set; } = Vector3.Zero;
-    internal Dictionary<float, EditableAnimationKeyframeVector> KeyFramesByTime { get; } = [];
     public List<EditableAnimationKeyframeVector> KeyFrames { get; } = [];
     public EditableAnimationTransformCurve(string gameObjectPath, TransformCurveType curveType)
         : base(gameObjectPath)

@@ -140,7 +140,7 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
         continue;
     
     AssetTypeValueField clipBaseField = manager.GetBaseField(resourcesFileInstance, clip);
-    EditableAnimationClip newEditableClip = EditableAnimationClip.ReadFromSerialized(
+    EditableAnimationClip newEditableClip = AnimationClipDeserializer.ReadFromSerialized(
         clipBaseField,
         manager,
         globalManagerAssetsFileInstance,
