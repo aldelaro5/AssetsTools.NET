@@ -156,7 +156,7 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
     File.WriteAllText(outputPath, json);
 
     AssetTypeValueField newClip = clipPrototype.Clone();
-    AnimationClipSerializer.SerializeToUnity(newEditableClip, newClip);
+    AnimationClipSerializer.SerializeToUnity(newEditableClip, newClip, globalManagerAssetsFileInstance);
     // WireAnimationClipPPtr(newClip, clipBaseField);
     
     AssetFileInfo newFileInfo = AssetFileInfo.Create(
@@ -263,7 +263,7 @@ void MakeClipPrototype(AssetTypeValueField clipBaseField)
     clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["data"]["Array"].Children.Clear();
     clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["curveCount"].AsUInt = 0;
     
-    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_ConstantClip"]["Array"].Children.Clear();
+    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_ConstantClip"]["data"]["Array"].Children.Clear();
     
     clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_FrameCount"].AsInt = 0;
     clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_SampleRate"].AsFloat = 0;
