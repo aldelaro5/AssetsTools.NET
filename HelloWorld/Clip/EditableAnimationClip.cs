@@ -7,4 +7,5 @@ public class EditableAnimationClip
 
     public List<EditableAnimationCurve> AnimationCurves { get; } = [];
     public List<EditableAnimationEvent> Events { get; } = [];
+    public bool Loop { get; set; } = true;
 }

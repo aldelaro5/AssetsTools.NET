@@ -17,7 +17,6 @@ public class EditableAnimatorState
 
     public List<EditableAnimatorTransition> Transitions { get; } = [];
     public bool WriteDefaultValuesToNonAnimatedProperties { get; set; } = true;
-    public bool Loop { get; set; } = true;
 
     internal static EditableAnimatorState ReadFromSerialized(
         AssetTypeValueField state,
@@ -32,7 +31,6 @@ public class EditableAnimatorState
         EditableAnimatorState editableState = new(stateName, hasClip ? new(clipId!.Value) : null)
         {
             WriteDefaultValuesToNonAnimatedProperties = stateData["m_WriteDefaultValues"].AsBool,
-            Loop = stateData["m_Loop"].AsBool
         };
         return editableState;
     }
@@ -54,7 +52,8 @@ public class EditableAnimatorState
 
         stateData["data"]["m_Speed"].AsFloat = 1f;
         stateData["data"]["m_WriteDefaultValues"].AsBool = WriteDefaultValuesToNonAnimatedProperties;
-        stateData["data"]["m_Loop"].AsBool = Loop;
+        // TODO: Set this from the clip
+        stateData["data"]["m_Loop"].AsBool = true;
 
         AssetTypeValueField blendTreeConstantIndexArray = stateData["data"]["m_BlendTreeConstantIndexArray"]["Array"];
         AssetTypeValueField blendTreeConstantIndex = ValueBuilder.DefaultValueFieldFromArrayTemplate(blendTreeConstantIndexArray);
