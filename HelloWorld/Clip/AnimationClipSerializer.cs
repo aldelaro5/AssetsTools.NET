@@ -3,6 +3,8 @@ using AssetRipper.Checksum;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 
+// ReSharper disable CompareOfFloatsByEqualityOperator
+
 namespace HelloWorld.Clip;
 
 public static class AnimationClipSerializer
@@ -10,9 +12,9 @@ public static class AnimationClipSerializer
     private class StreamedCurveKey
     {
         public required uint BindingIndex { get; init; }
-        public required double InSlope { get; init; }
-        public required double OutSlope { get; init; }
-        public required double Value { get; init; }
+        public required float InSlope { get; init; }
+        public required float OutSlope { get; init; }
+        public required float Value { get; init; }
     }
 
     internal static void SerializeToUnity(
@@ -21,8 +23,10 @@ public static class AnimationClipSerializer
         AssetsFileInstance globalManagerAssetsFileInstance)
     {
         clipPrototype["m_Name"].AsString = editableClip.Name;
-        clipPrototype["m_HasGenericRootTransform"].AsBool =
-            editableClip.AnimationCurves.Any(x => x.GameObjectPath == "" && x is EditableAnimationTransformCurve);
+        clipPrototype["m_HasGenericRootTransform"].AsBool = editableClip.AnimationCurves
+            .Any(x => x.GameObjectPath == ""
+                      && x is EditableAnimationTransformCurve transformCurve
+                      && transformCurve.CurveType != TransformCurveType.Scale);
         AssetTypeValueField events = clipPrototype["m_Events"]["Array"];
         foreach (EditableAnimationEvent animationEvent in editableClip.Events)
         {
@@ -52,12 +56,8 @@ public static class AnimationClipSerializer
                 case EditableAnimationSpriteCurve spriteCurve:
                     if (spriteCurve.KeyFrames.Count == 0)
                         continue;
-                    // ReSharper disable once CompareOfFloatsByEqualityOperator
-                    isConstant = spriteCurve.KeyFrames.All(x => Equals(
-                        x.Value,
-                        spriteCurve.KeyFrames[0].Value));
-                    if (!isConstant)
-                        nonConstantCurvesWithDimensions.Add(animationCurve);
+                    isConstant = false;
+                    nonConstantCurvesWithDimensions.Add(animationCurve);
                     break;
                 case EditableAnimationTransformCurve transformCurve:
                     if (transformCurve.KeyFrames.Count == 0)
@@ -65,7 +65,10 @@ public static class AnimationClipSerializer
                     // ReSharper disable once CompareOfFloatsByEqualityOperator
                     isConstant = transformCurve.KeyFrames.All(x =>
                         x.Value == transformCurve.KeyFrames[0].Value &&
-                        x.InSlope == Vector3.Zero && x.OutSlope == new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity));
+                        x.InSlope == Vector3.Zero && 
+                        x.OutSlope.X is 0 or Single.PositiveInfinity &&
+                        x.OutSlope.Y is 0 or Single.PositiveInfinity &&
+                        x.OutSlope.Z is 0 or Single.PositiveInfinity);
                     if (!isConstant)
                     {
                         nonConstantCurvesWithDimensions.Add(animationCurve);
@@ -142,7 +145,7 @@ public static class AnimationClipSerializer
                     newBinding["isPPtrCurve"].AsBool = true;
                     break;
                 case EditableAnimationTransformCurve transformCurve:
-                    newBinding["attribute"].AsUInt = (uint)TransformCurveType.Rotation;
+                    newBinding["attribute"].AsUInt = (uint)transformCurve.CurveType;
                     newBinding["script"]["m_FileID"].AsInt = 0;
                     newBinding["script"]["m_PathID"].AsLong = 0;
                     newBinding["typeID"].AsInt = (int)AssetClassID.Transform;
@@ -151,13 +154,159 @@ public static class AnimationClipSerializer
                     break;
             }
             curveBindings.Children.Add(newBinding);
-            
-            nonConstantCurvesWithDimensions.Add(animationCurve);
-            if (animationCurve is EditableAnimationTransformCurve)
+        }
+
+        int nextPPtrIndex = 0;
+        List<AssetPPtr> pPtrs = [];
+        Dictionary<float, List<StreamedCurveKey>> streamedFrames = [];
+        for (var i = 0; i < nonConstantCurvesWithDimensions.Count; i++)
+        {
+            EditableAnimationCurve curve = nonConstantCurvesWithDimensions[i];
+            switch (curve)
             {
-                nonConstantCurvesWithDimensions.Add(animationCurve);
-                nonConstantCurvesWithDimensions.Add(animationCurve);
+                case EditableAnimationFieldBoundCurve fieldBoundCurve:
+                    foreach (EditableAnimationKeyframeFloat keyframeFloat in fieldBoundCurve.KeyFrames.OrderBy(x => x.TimeInSeconds))
+                    {
+                        if (!streamedFrames.TryGetValue(keyframeFloat.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
+                        {
+                            streamedFrames[keyframeFloat.TimeInSeconds] = [];
+                            keyFrames = streamedFrames[keyframeFloat.TimeInSeconds];
+                        }
+                        keyFrames.Add(new()
+                        {
+                            BindingIndex = (uint)i,
+                            InSlope = keyframeFloat.InSlope,
+                            OutSlope = keyframeFloat.OutSlope,
+                            Value = keyframeFloat.Value
+                        });
+                    }
+                    break;
+                case EditableAnimationSpriteCurve spriteCurve:
+                    foreach (EditableAnimationKeyframePPtr keyframePPtr in spriteCurve.KeyFrames.OrderBy(x => x.TimeInSeconds))
+                    {
+                        if (!streamedFrames.TryGetValue(keyframePPtr.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
+                        {
+                            streamedFrames[keyframePPtr.TimeInSeconds] = [];
+                            keyFrames = streamedFrames[keyframePPtr.TimeInSeconds];
+                        }
+
+                        StreamedCurveKey newCurveKey = new StreamedCurveKey()
+                        {
+                            BindingIndex = (uint)i,
+                            InSlope = 0,
+                            OutSlope = 0,
+                            Value = nextPPtrIndex
+                        };
+                        keyFrames.Add(newCurveKey);
+                        pPtrs.Add(keyframePPtr.Value);
+                        nextPPtrIndex++;
+                        keyframePPtr.MappedValue = newCurveKey.Value;
+                    }
+                    break;
+                case EditableAnimationTransformCurve transformCurve:
+                    foreach (EditableAnimationKeyframeVector keyframeVector in transformCurve.KeyFrames.OrderBy(x => x.TimeInSeconds))
+                    {
+                        if (!streamedFrames.TryGetValue(keyframeVector.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
+                        {
+                            streamedFrames[keyframeVector.TimeInSeconds] = [];
+                            keyFrames = streamedFrames[keyframeVector.TimeInSeconds];
+                        }
+                        for (int j = 0; j < 3; j++)
+                        {
+                            keyFrames.Add(new()
+                            {
+                                BindingIndex = (uint)(i + j),
+                                InSlope = keyframeVector.InSlope[j],
+                                OutSlope = keyframeVector.OutSlope[j],
+                                Value = keyframeVector.Value[j]
+                            });
+                        }
+                    }
+
+                    i += 2;
+                    break;
             }
+        }
+        
+        clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["curveCount"].AsUInt =
+            streamedFrames.Count > 0 ? (uint)streamedFrames.Max(x => x.Value.Count) : 0;
+        List<uint> rawStream = [];
+
+        if (streamedFrames.TryGetValue(0, out List<StreamedCurveKey>? firstFrameCurveKeys))
+        {
+            rawStream.Add(BitConverter.SingleToUInt32Bits(float.MinValue));
+            rawStream.Add((uint)firstFrameCurveKeys.Count);
+            foreach (StreamedCurveKey key in firstFrameCurveKeys)
+            {
+                rawStream.Add(key.BindingIndex);
+                rawStream.Add(0);
+                rawStream.Add(0);
+                rawStream.Add(0);
+                rawStream.Add(BitConverter.SingleToUInt32Bits(key.Value));
+            }
+
+            firstFrameCurveKeys.RemoveAll(x => nonConstantCurvesWithDimensions[(int)x.BindingIndex] is EditableAnimationSpriteCurve);
+            if (firstFrameCurveKeys.Count == 0)
+                streamedFrames.Remove(0);
+        }
+        
+        List<float> orderedFrameTimes = streamedFrames.Keys.OrderBy(x => x).ToList();
+        for (var i = 0; i < orderedFrameTimes.Count; i++)
+        {
+            List<uint> rawKeyFrame = [];
+            float frameTime = orderedFrameTimes[i];
+            rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(frameTime));
+            List<StreamedCurveKey> curveKeys = streamedFrames[frameTime];
+            rawKeyFrame.Add((uint)curveKeys.Count);
+            foreach (StreamedCurveKey curveKey in curveKeys)
+            {
+                rawKeyFrame.Add(curveKey.BindingIndex);
+                float? nextFrameTime = null;
+                StreamedCurveKey? nextFrameCurve = null;
+                bool isCurvePPtr = nonConstantCurvesWithDimensions[(int)curveKey.BindingIndex] is EditableAnimationSpriteCurve;
+                // ReSharper disable once CompareOfFloatsByEqualityOperator
+                if (curveKey.OutSlope != float.PositiveInfinity && !isCurvePPtr)
+                {
+                    for (int j = i + 1; j < orderedFrameTimes.Count; j++)
+                    {
+                        float time = orderedFrameTimes[j];
+                        List<StreamedCurveKey> streamedCurveKeys = streamedFrames[time];
+                        StreamedCurveKey? foundCurveKey = streamedCurveKeys.SingleOrDefault(x => x.BindingIndex == curveKey.BindingIndex);
+                        if (foundCurveKey is null)
+                            continue;
+                        nextFrameTime = time;
+                        nextFrameCurve = foundCurveKey;
+                        break;
+                    }
+                }
+
+                if (nextFrameTime is not null && nextFrameCurve is not null)
+                {
+                    float dx = float.Max(0.0001f, nextFrameTime.Value - frameTime);
+                    float dy = nextFrameCurve.Value - curveKey.Value;
+                    float nextInSlope = nextFrameCurve.InSlope;
+                    float coefficientX = (-2 * dy + dx * (curveKey.OutSlope + nextInSlope))
+                                          / (dx * dx * dx);
+                    float coefficientY = (3 * dy - dx * (2 * curveKey.OutSlope + nextInSlope))
+                                          / (dx * dx);
+                    rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(coefficientX));
+                    rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(coefficientY));
+                }
+                else
+                {
+                    rawKeyFrame.Add(0);
+                    rawKeyFrame.Add(0);
+                }
+
+                // ReSharper disable once CompareOfFloatsByEqualityOperator
+                float coefficientZ = curveKey.OutSlope == Double.PositiveInfinity
+                    ? 0
+                    : curveKey.OutSlope;
+                rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(coefficientZ));
+                rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(curveKey.Value));
+            }
+
+            rawStream.AddRange(rawKeyFrame);
         }
         
         bool hasAnyCurveData = orderedCurves.Count > 0;
@@ -193,18 +342,16 @@ public static class AnimationClipSerializer
                 EditableAnimationSpriteCurve spriteCurve => spriteCurve.KeyFrames.Min(f => f.TimeInSeconds),
                 EditableAnimationTransformCurve transformCurve => transformCurve.KeyFrames.Min(f => f.TimeInSeconds),
             });
-
-            int maxFrame = (int)float.Round(maxFrameTime / 60f);
-            int minFrame = (int)float.Round(minFrameTime / 60f);
-            frameCount = int.Min(2, maxFrame - minFrame + 1);
             
             stopTime = maxFrameTime;
-            // ReSharper disable once CompareOfFloatsByEqualityOperator
             bool lastFrameHasPPtrCurve = nonConstantCurves
                 .OfType<EditableAnimationSpriteCurve>()
                 .Any(x => x.KeyFrames.Any(f => f.TimeInSeconds == stopTime));
             if (lastFrameHasPPtrCurve)
                 stopTime += 1f / 60f;
+            frameCount = int.Max(2, (int)(stopTime * 60f + 0.99999994f));
+            if (rawStream.Count > 0)
+                frameCount++;
         }
         
         clipPrototype["m_MuscleClip"]["m_StopTime"].AsFloat = stopTime;
@@ -212,189 +359,17 @@ public static class AnimationClipSerializer
         clipPrototype["m_MuscleClip"]["m_AverageSpeed"]["y"].AsFloat = stopTime == 0 ? Single.NaN : 0;
         clipPrototype["m_MuscleClip"]["m_AverageSpeed"]["z"].AsFloat = stopTime == 0 ? Single.NaN : 0;
         clipPrototype["m_MuscleClip"]["m_AverageAngularSpeed"].AsFloat = stopTime == 0 ? Single.NaN : 0;
-        clipPrototype["m_MuscleClip"]["m_LoopTime"].AsBool = hasAnyCurveData;
+        clipPrototype["m_MuscleClip"]["m_LoopTime"].AsBool = hasAnyCurveData && editableClip.Loop;
         
         clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_FrameCount"].AsInt = frameCount;
         clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_SampleRate"].AsFloat = hasAnyCurveData ? 60f : 0f;
         clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_BeginTime"].AsFloat = minFrameTime;
-
-        AssetTypeValueField valueDeltas = clipPrototype["m_MuscleClip"]["m_ValueArrayDelta"]["Array"];
-        foreach (EditableAnimationCurve curve in orderedCurves)
-        {
-            switch (curve)
-            {
-                case EditableAnimationFieldBoundCurve fieldBoundCurve:
-                {
-                    AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltas);
-                    newValueDelta["m_Start"].AsFloat = fieldBoundCurve.KeyFrames.Min(f => f.Value);
-                    newValueDelta["m_Stop"].AsFloat = fieldBoundCurve.KeyFrames.Max(f => f.Value);
-                    valueDeltas.Children.Add(newValueDelta);
-                    break;
-                }
-                case EditableAnimationSpriteCurve spriteCurve:
-                {
-                    AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltas);
-                    newValueDelta["m_Start"].AsFloat = 0;
-                    newValueDelta["m_Stop"].AsFloat = spriteCurve.KeyFrames.Select(x => x.Value).ToHashSet().Count - 1;
-                    valueDeltas.Children.Add(newValueDelta);
-                    break;
-                }
-                case EditableAnimationTransformCurve transformCurve:
-                {
-                    for (int j = 0; j < 3; j++)
-                    {
-                        AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltas);
-                        newValueDelta["m_Start"].AsFloat = transformCurve.KeyFrames.Min(f => f.Value[j]);
-                        newValueDelta["m_Stop"].AsFloat = transformCurve.KeyFrames.Max(f => f.Value[j]);
-                        valueDeltas.Children.Add(newValueDelta);
-                    }
-                    break;
-                }
-            }
-        }
-
-        int nextPPtrIndex = 0;
-        Dictionary<AssetPPtr, int> pPtrs = [];
-        Dictionary<double, List<StreamedCurveKey>> streamedFrames = [];
-        for (var i = 0; i < nonConstantCurvesWithDimensions.Count; i++)
-        {
-            EditableAnimationCurve curve = nonConstantCurvesWithDimensions[i];
-            switch (curve)
-            {
-                case EditableAnimationFieldBoundCurve fieldBoundCurve:
-                    foreach (EditableAnimationKeyframeFloat keyframeFloat in fieldBoundCurve.KeyFrames.OrderBy(x => x.TimeInSeconds))
-                    {
-                        if (!streamedFrames.TryGetValue(keyframeFloat.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
-                        {
-                            streamedFrames[keyframeFloat.TimeInSeconds] = [];
-                            keyFrames = streamedFrames[keyframeFloat.TimeInSeconds];
-                        }
-                        keyFrames.Add(new()
-                        {
-                            BindingIndex = (uint)i,
-                            InSlope = keyframeFloat.InSlope,
-                            OutSlope = keyframeFloat.OutSlope,
-                            Value = keyframeFloat.Value
-                        });
-                    }
-                    break;
-                case EditableAnimationSpriteCurve spriteCurve:
-                    foreach (EditableAnimationKeyframePPtr keyframePPtr in spriteCurve.KeyFrames.OrderBy(x => x.TimeInSeconds))
-                    {
-                        if (!streamedFrames.TryGetValue(keyframePPtr.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
-                        {
-                            streamedFrames[keyframePPtr.TimeInSeconds] = [];
-                            keyFrames = streamedFrames[keyframePPtr.TimeInSeconds];
-                        }
-
-                        bool existingPPtr = pPtrs.TryGetValue(keyframePPtr.Value, out int index);
-                        keyFrames.Add(new()
-                        {
-                            BindingIndex = (uint)i,
-                            InSlope = 0,
-                            OutSlope = 0,
-                            Value = existingPPtr ? index : nextPPtrIndex
-                        });
-                        if (!existingPPtr)
-                        {
-                            pPtrs[keyframePPtr.Value] = nextPPtrIndex;
-                            nextPPtrIndex++;
-                        }
-                    }
-                    break;
-                case EditableAnimationTransformCurve transformCurve:
-                    foreach (EditableAnimationKeyframeVector keyframeVector in transformCurve.KeyFrames.OrderBy(x => x.TimeInSeconds))
-                    {
-                        if (!streamedFrames.TryGetValue(keyframeVector.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
-                        {
-                            streamedFrames[keyframeVector.TimeInSeconds] = [];
-                            keyFrames = streamedFrames[keyframeVector.TimeInSeconds];
-                        }
-                        for (int j = 0; j < 3; j++)
-                        {
-                            keyFrames.Add(new()
-                            {
-                                BindingIndex = (uint)(i + j),
-                                InSlope = keyframeVector.InSlope[j],
-                                OutSlope = keyframeVector.OutSlope[j],
-                                Value = keyframeVector.Value[j]
-                            });
-                        }
-                    }
-
-                    i += 2;
-                    break;
-            }
-        }
-
-        List<uint> rawStream = [];
-        List<double> orderedFrameTimes = streamedFrames.Keys.OrderBy(x => x).ToList();
-        for (var i = 0; i < orderedFrameTimes.Count; i++)
-        {
-            List<uint> rawKeyFrame = [];
-            double frameTime = orderedFrameTimes[i];
-            rawKeyFrame.Add(BitConverter.SingleToUInt32Bits((float)frameTime));
-            List<StreamedCurveKey> curveKeys = streamedFrames[frameTime];
-            rawKeyFrame.Add((uint)curveKeys.Count);
-            foreach (StreamedCurveKey curveKey in curveKeys)
-            {
-                rawKeyFrame.Add(curveKey.BindingIndex);
-                double? nextFrameTime = null;
-                StreamedCurveKey? nextFrameCurve = null;
-                for (int j = i + 1; j < orderedFrameTimes.Count; j++)
-                {
-                    double time = orderedFrameTimes[j];
-                    List<StreamedCurveKey> streamedCurveKeys = streamedFrames[time];
-                    StreamedCurveKey? foundCurveKey = streamedCurveKeys.SingleOrDefault(x => x.BindingIndex == curveKey.BindingIndex);
-                    if (foundCurveKey is null)
-                        continue;
-                    nextFrameTime = time;
-                    nextFrameCurve = foundCurveKey;
-                    break;
-                }
-
-                if (nextFrameTime is not null && nextFrameCurve is not null)
-                {
-                    double dx = nextFrameTime.Value - frameTime;
-                    double dy = nextFrameCurve.Value - curveKey.Value;
-                    double nextInSlope = nextFrameCurve.InSlope;
-                    double coefficientX = (-2 * dy + dx * (curveKey.OutSlope + nextInSlope))
-                                          / (dx * dx * dx);
-                    double coefficientY = (3 * dy - dx * (2 * curveKey.OutSlope + nextInSlope))
-                                          / (dx * dx);
-                    rawKeyFrame.Add(BitConverter.SingleToUInt32Bits((float)coefficientX));
-                    rawKeyFrame.Add(BitConverter.SingleToUInt32Bits((float)coefficientY));
-                }
-                else
-                {
-                    rawKeyFrame.Add(0);
-                    rawKeyFrame.Add(0);
-                }
-
-                // ReSharper disable once CompareOfFloatsByEqualityOperator
-                double coefficientZ = curveKey.OutSlope == Double.PositiveInfinity
-                    ? 0
-                    : curveKey.OutSlope;
-                rawKeyFrame.Add(BitConverter.SingleToUInt32Bits((float)coefficientZ));
-                rawKeyFrame.Add(BitConverter.SingleToUInt32Bits((float)curveKey.Value));
-            }
-
-            if (frameTime == 0)
-            {
-                rawStream.Add(BitConverter.SingleToUInt32Bits(float.MinValue));
-                rawStream.AddRange(rawKeyFrame.Skip(1));
-            }
-            rawStream.AddRange(rawKeyFrame);
-        }
 
         if (hasAnyCurveData)
         {
             rawStream.Add(BitConverter.SingleToUInt32Bits(float.PositiveInfinity));
             rawStream.Add(0);
         }
-        
-        clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["curveCount"].AsUInt =
-            streamedFrames.Count > 0 ? (uint)streamedFrames.Max(x => x.Value.Count) : 0;
         
         AssetTypeValueField streamData = clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["data"]["Array"];
         foreach (uint streamInt in rawStream)
@@ -419,14 +394,12 @@ public static class AnimationClipSerializer
                 case EditableAnimationSpriteCurve spriteCurve:
                 {
                     AssetTypeValueField newConstant = ValueBuilder.DefaultValueFieldFromArrayTemplate(constants);
-                    bool existingPPtr = pPtrs.TryGetValue(spriteCurve.KeyFrames[0].Value, out int index);
-                    newConstant.AsFloat = existingPPtr ? index : nextPPtrIndex;
-                    if (!existingPPtr)
-                    {
-                        pPtrs[spriteCurve.KeyFrames[0].Value] = nextPPtrIndex;
-                        nextPPtrIndex++;
-                    }
+                    newConstant.AsFloat = nextPPtrIndex;
+                    pPtrs.Add(spriteCurve.KeyFrames[0].Value);
+                    nextPPtrIndex++;
                     constants.Children.Add(newConstant);
+                    foreach (EditableAnimationKeyframePPtr keyFrame in spriteCurve.KeyFrames)
+                        keyFrame.MappedValue = newConstant.AsFloat;
                     break;
                 }
                 case EditableAnimationTransformCurve transformCurve:
@@ -442,18 +415,73 @@ public static class AnimationClipSerializer
             }
         }
 
+        AssetTypeValueField valueDeltas = clipPrototype["m_MuscleClip"]["m_ValueArrayDelta"]["Array"];
+        foreach (EditableAnimationCurve curve in orderedCurves)
+        {
+            switch (curve)
+            {
+                case EditableAnimationFieldBoundCurve fieldBoundCurve:
+                {
+                    AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltas);
+                    List<EditableAnimationKeyframeFloat> orderedFrames = fieldBoundCurve.KeyFrames.OrderBy(x => x.TimeInSeconds).ToList();
+                    float start = orderedFrames[0].Value;
+                    float stop = orderedFrames[^1].Value;
+                    bool isConstant = constantCurves.IndexOf(curve) != -1;
+                    newValueDelta["m_Start"].AsFloat = isConstant
+                        ? start
+                        : start == float.NegativeZero ? 0 : start;
+                    newValueDelta["m_Stop"].AsFloat = isConstant
+                        ? stop
+                        : stop == float.NegativeZero ? 0 : stop;
+                    valueDeltas.Children.Add(newValueDelta);
+                    break;
+                }
+                case EditableAnimationSpriteCurve spriteCurve:
+                {
+                    AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltas);
+                    List<EditableAnimationKeyframePPtr> orderedFrames = spriteCurve.KeyFrames.OrderBy(x => x.TimeInSeconds).ToList();
+                    float start = orderedFrames[0].MappedValue;
+                    float stop = orderedFrames[^1].MappedValue;
+                    newValueDelta["m_Start"].AsFloat = start;// == float.NegativeZero ? 0 : start;
+                    newValueDelta["m_Stop"].AsFloat = stop;// == float.NegativeZero ? 0 : stop;
+                    valueDeltas.Children.Add(newValueDelta);
+                    break;
+                }
+                case EditableAnimationTransformCurve transformCurve:
+                {
+                    List<EditableAnimationKeyframeVector> orderedFrames = transformCurve.KeyFrames.OrderBy(x => x.TimeInSeconds).ToList();
+                    for (int j = 0; j < 3; j++)
+                    {
+                        AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltas);
+                        float start = orderedFrames[0].Value[j];
+                        float stop = orderedFrames[^1].Value[j];
+                        bool isConstant = constantCurves.IndexOf(curve) != -1;
+                        newValueDelta["m_Start"].AsFloat = isConstant
+                            ? start
+                            : start == float.NegativeZero ? 0 : start;
+                        newValueDelta["m_Stop"].AsFloat = isConstant
+                            ? stop
+                            : stop == float.NegativeZero ? 0 : stop;
+                        valueDeltas.Children.Add(newValueDelta);
+                    }
+                    break;
+                }
+            }
+        }
+
         AssetTypeValueField pPtrMapping = clipPrototype["m_ClipBindingConstant"]["pptrCurveMapping"]["Array"];
-        foreach (AssetPPtr pPtr in pPtrs.Keys)
+        foreach (AssetPPtr pPtr in pPtrs)
         {
             AssetTypeValueField newPPtr = ValueBuilder.DefaultValueFieldFromArrayTemplate(pPtrMapping);
             newPPtr["m_FileID"].AsInt = pPtr.FileId;
             newPPtr["m_PathID"].AsLong = pPtr.PathId;
-            newPPtr.Children.Add(newPPtr);
+            pPtrMapping.Children.Add(newPPtr);
         }
         
-        clipPrototype["m_MuscleClipSize"].AsUInt = (uint)
-            (2528 + rawStream.Count * 4
-                  + 4 * constants.Children.Count
-                  + 8 * valueDeltas.Children.Count);
+        clipPrototype["m_MuscleClipSize"].AsUInt = streamData.Children.Count == 0
+            ? 0
+            : (uint)(2528 + rawStream.Count * 4
+                          + 4 * constants.Children.Count
+                          + 8 * valueDeltas.Children.Count);
     }
 }

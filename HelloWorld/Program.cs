@@ -130,7 +130,7 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
     // if (name.Contains("/_misc"))
     //     continue;
     long pathId = data[1]["m_PathID"].AsLong;
-    // if (pathId != 7071)
+    // if (pathId != 7184)
     //     continue;
 
     AssetFileInfo? clip = clips.SingleOrDefault(x => x.PathId == pathId);
@@ -258,7 +258,7 @@ void MakeClipPrototype(AssetTypeValueField clipBaseField)
     clipBaseField["m_MuscleClip"]["m_StopTime"].AsFloat = 0f;
     clipBaseField["m_MuscleClip"]["m_AverageAngularSpeed"].AsFloat = Single.NaN;
     clipBaseField["m_MuscleClip"]["m_ValueArrayDelta"]["Array"].Children.Clear();
-    clipBaseField["m_MuscleClip"]["m_LoopTime"].AsBool = false;
+    clipBaseField["m_MuscleClip"]["m_LoopTime"].AsBool = true;
     
     clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["data"]["Array"].Children.Clear();
     clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["curveCount"].AsUInt = 0;

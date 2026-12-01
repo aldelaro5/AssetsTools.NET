@@ -16,9 +16,9 @@ public static class AnimationClipDeserializer
     private class StreamedCurveKey
     {
         public required uint BindingIndex { get; init; }
-        public required decimal CoefficientX { get; init; }
-        public required decimal CoefficientY { get; init; }
-        public required decimal CoefficientZ { get; init; }
+        public required float CoefficientX { get; init; }
+        public required float CoefficientY { get; init; }
+        public required float CoefficientZ { get; init; }
         public float InSlope { get; set; }
         public float OutSlope { get; set; }
         public required float Value { get; init; }
@@ -164,6 +164,7 @@ public static class AnimationClipDeserializer
         Dictionary<uint, string> cachedCrc32)
     {
         EditableAnimationClip editableClip = new(clip["m_Name"].AsString);
+        editableClip.Loop = clip["m_MuscleClip"]["m_LoopTime"].AsBool;
         foreach (AssetTypeValueField animationEvent in clip["m_Events"]["Array"])
         {
             EditableAnimationEvent newAnimationEvent = EditableAnimationEvent.ReadFromSerialized(animationEvent);
@@ -238,9 +239,9 @@ public static class AnimationClipDeserializer
                 StreamedCurveKey curveKey = new()
                 {
                     BindingIndex = bindingIndex,
-                    CoefficientX = (decimal)coefficientX,
-                    CoefficientY = (decimal)coefficientY,
-                    CoefficientZ = (decimal)coefficientZ,
+                    CoefficientX = coefficientX,
+                    CoefficientY = coefficientY,
+                    CoefficientZ = coefficientZ,
                     Value = value
                 };
                 frame.Curves.Add(curveKey);
@@ -393,11 +394,11 @@ public static class AnimationClipDeserializer
             currentKey.CoefficientY != 0 ||
             currentKey.CoefficientZ != 0)
         {
-            decimal dx = (decimal)(nextTime - time);
-            currentKey.OutSlope = (float)currentKey.CoefficientZ;
-            nextKey.InSlope = (float)(3 * currentKey.CoefficientX * (dx * dx)
+            float dx = nextTime - time;
+            currentKey.OutSlope = currentKey.CoefficientZ;
+            nextKey.InSlope = 3 * currentKey.CoefficientX * (dx * dx)
                               + 2 * currentKey.CoefficientY * dx
-                              + currentKey.CoefficientZ);
+                              + currentKey.CoefficientZ;
         }
         else
         {

@@ -51,6 +51,7 @@ public class EditableAnimationKeyframeVector : EditableAnimationKeyframe
 public class EditableAnimationKeyframePPtr : EditableAnimationKeyframe
 {
     public AssetPPtr Value { get; set; }
+    internal float MappedValue { get; set; }
 
     public EditableAnimationKeyframePPtr(float timeInSeconds, AssetPPtr value)
         : base(timeInSeconds)
