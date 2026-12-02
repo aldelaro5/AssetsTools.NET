@@ -1,5 +1,4 @@
 using System.Numerics;
-using AssetRipper.Checksum;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 
@@ -98,12 +97,12 @@ public static class AnimationClipSerializer
             AssetTypeValueField newBinding = ValueBuilder.DefaultValueFieldFromArrayTemplate(curveBindings);
             newBinding["path"].AsUInt = string.IsNullOrEmpty(animationCurve.GameObjectPath)
                 ? 0
-                : Crc32Algorithm.HashUTF8(animationCurve.GameObjectPath);
+                : Crc32Algorithm.HashUtf8(animationCurve.GameObjectPath);
 
             switch (animationCurve)
             {
                 case EditableAnimationFieldBoundCurve fieldBoundCurve:
-                    newBinding["attribute"].AsUInt = Crc32Algorithm.HashUTF8(fieldBoundCurve.FieldName);
+                    newBinding["attribute"].AsUInt = Crc32Algorithm.HashUtf8(fieldBoundCurve.FieldName);
                     switch (fieldBoundCurve.CurveType)
                     {
                         case FieldCurveBindingType.GameObject:
@@ -234,7 +233,7 @@ public static class AnimationClipSerializer
 
         if (streamedFrames.TryGetValue(0, out List<StreamedCurveKey>? firstFrameCurveKeys))
         {
-            rawStream.Add(BitConverter.SingleToUInt32Bits(float.MinValue));
+            rawStream.Add(BitConverter.ToUInt32(BitConverter.GetBytes(float.MinValue), 0));
             rawStream.Add((uint)firstFrameCurveKeys.Count);
             foreach (StreamedCurveKey key in firstFrameCurveKeys)
             {
@@ -242,7 +241,7 @@ public static class AnimationClipSerializer
                 rawStream.Add(0);
                 rawStream.Add(0);
                 rawStream.Add(0);
-                rawStream.Add(BitConverter.SingleToUInt32Bits(key.Value));
+                rawStream.Add(BitConverter.ToUInt32(BitConverter.GetBytes(key.Value), 0));
             }
 
             firstFrameCurveKeys.RemoveAll(x => nonConstantCurvesWithDimensions[(int)x.BindingIndex] is EditableAnimationSpriteCurve);
@@ -255,7 +254,7 @@ public static class AnimationClipSerializer
         {
             List<uint> rawKeyFrame = [];
             float frameTime = orderedFrameTimes[i];
-            rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(frameTime));
+            rawKeyFrame.Add(BitConverter.ToUInt32(BitConverter.GetBytes(frameTime), 0));
             List<StreamedCurveKey> curveKeys = streamedFrames[frameTime];
             rawKeyFrame.Add((uint)curveKeys.Count);
             foreach (StreamedCurveKey curveKey in curveKeys)
@@ -282,15 +281,15 @@ public static class AnimationClipSerializer
 
                 if (nextFrameTime is not null && nextFrameCurve is not null)
                 {
-                    float dx = float.Max(0.0001f, nextFrameTime.Value - frameTime);
+                    float dx = Math.Max(0.0001f, nextFrameTime.Value - frameTime);
                     float dy = nextFrameCurve.Value - curveKey.Value;
                     float nextInSlope = nextFrameCurve.InSlope;
                     float coefficientX = (-2 * dy + dx * (curveKey.OutSlope + nextInSlope))
                                           / (dx * dx * dx);
                     float coefficientY = (3 * dy - dx * (2 * curveKey.OutSlope + nextInSlope))
                                           / (dx * dx);
-                    rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(coefficientX));
-                    rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(coefficientY));
+                    rawKeyFrame.Add(BitConverter.ToUInt32(BitConverter.GetBytes(coefficientX), 0));
+                    rawKeyFrame.Add(BitConverter.ToUInt32(BitConverter.GetBytes(coefficientY), 0));
                 }
                 else
                 {
@@ -302,8 +301,8 @@ public static class AnimationClipSerializer
                 float coefficientZ = curveKey.OutSlope == Double.PositiveInfinity
                     ? 0
                     : curveKey.OutSlope;
-                rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(coefficientZ));
-                rawKeyFrame.Add(BitConverter.SingleToUInt32Bits(curveKey.Value));
+                rawKeyFrame.Add(BitConverter.ToUInt32(BitConverter.GetBytes(coefficientZ), 0));
+                rawKeyFrame.Add(BitConverter.ToUInt32(BitConverter.GetBytes(curveKey.Value), 0));
             }
 
             rawStream.AddRange(rawKeyFrame);
@@ -349,9 +348,8 @@ public static class AnimationClipSerializer
                 .Any(x => x.KeyFrames.Any(f => f.TimeInSeconds == stopTime));
             if (lastFrameHasPPtrCurve)
                 stopTime += 1f / 60f;
-            frameCount = int.Max(2, (int)(stopTime * 60f + 0.99999994f));
-            if (rawStream.Count > 0)
-                frameCount++;
+            float frameCountFloat = stopTime * 60f + 0.999999994f;
+            frameCount = Math.Max(2, (int)frameCountFloat + 1);
         }
         
         clipPrototype["m_MuscleClip"]["m_StopTime"].AsFloat = stopTime;
@@ -367,7 +365,7 @@ public static class AnimationClipSerializer
 
         if (hasAnyCurveData)
         {
-            rawStream.Add(BitConverter.SingleToUInt32Bits(float.PositiveInfinity));
+            rawStream.Add(BitConverter.ToUInt32(BitConverter.GetBytes(float.PositiveInfinity), 0));
             rawStream.Add(0);
         }
         
@@ -429,10 +427,10 @@ public static class AnimationClipSerializer
                     bool isConstant = constantCurves.IndexOf(curve) != -1;
                     newValueDelta["m_Start"].AsFloat = isConstant
                         ? start
-                        : start == float.NegativeZero ? 0 : start;
+                        : start == (float)-0.0 ? 0 : start;
                     newValueDelta["m_Stop"].AsFloat = isConstant
                         ? stop
-                        : stop == float.NegativeZero ? 0 : stop;
+                        : stop == (float)-0.0 ? 0 : stop;
                     valueDeltas.Children.Add(newValueDelta);
                     break;
                 }
@@ -458,10 +456,10 @@ public static class AnimationClipSerializer
                         bool isConstant = constantCurves.IndexOf(curve) != -1;
                         newValueDelta["m_Start"].AsFloat = isConstant
                             ? start
-                            : start == float.NegativeZero ? 0 : start;
+                            : start == (float)-0.0 ? 0 : start;
                         newValueDelta["m_Stop"].AsFloat = isConstant
                             ? stop
-                            : stop == float.NegativeZero ? 0 : stop;
+                            : stop == (float)-0.0 ? 0 : stop;
                         valueDeltas.Children.Add(newValueDelta);
                     }
                     break;

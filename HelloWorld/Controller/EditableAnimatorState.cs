@@ -1,4 +1,3 @@
-using AssetRipper.Checksum;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 
@@ -41,9 +40,9 @@ public class EditableAnimatorState
         AssetTypeValueField blendTreeConstantPrototype,
         AssetTypeValueField tos)
     {
-        uint crc32Name = Crc32Algorithm.HashUTF8(NamedId);
+        uint crc32Name = Crc32Algorithm.HashUtf8(NamedId);
         string statePath = $"Base Layer.{NamedId}";
-        uint crc32Path = Crc32Algorithm.HashUTF8(statePath);
+        uint crc32Path = Crc32Algorithm.HashUtf8(statePath);
         EditableAnimatorController.AddTosEntry(tos, crc32Name, NamedId);
         EditableAnimatorController.AddTosEntry(tos, crc32Path, statePath);
         stateData["data"]["m_NameID"].AsUInt = crc32Name;

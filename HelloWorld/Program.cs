@@ -1,11 +1,11 @@
-﻿using System.Text.Json;
-using System.Text.Json.Serialization;
-using AssetRipper.Checksum;
+﻿using System.Diagnostics;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
+using HelloWorld;
 using HelloWorld.Clip;
 using HelloWorld.Controller;
 
+Stopwatch stopwatch = Stopwatch.StartNew();
 AssetsManager manager = new AssetsManager
 {
     UseQuickLookup = true,
@@ -23,6 +23,7 @@ AssetsFileInstance globalManagerAssetsFileInstance = manager.LoadAssetsFileFromB
 
 AssetsFile resourcesFile = resourcesFileInstance.file;
 AssetsFile globalManagersFile = globalManagersFileInstance.file;
+ClassDatabaseFile classDatabaseFile = classPackageFile.GetClassDatabase(globalManagersFile.Metadata.UnityVersion);
 
 manager.LoadClassDatabaseFromPackage(globalManagersFile.Metadata.UnityVersion);
 manager.MonoTempGenerator = new MonoCecilTempGenerator("/home/aldelaro5/.steam/steam/steamapps/common/Bug Fables/Bug Fables_Data/Managed");
@@ -98,7 +99,7 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
         newFile,
         pathId,
         (int)AssetClassID.AnimatorController,
-        classPackageFile.GetClassDatabase(globalManagersFile.Metadata.UnityVersion));
+        classDatabaseFile);
     newFileInfo.SetNewData(newController);
     newFile.AssetInfos.Add(newFileInfo);
 }
@@ -143,17 +144,17 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
         manager,
         globalManagerAssetsFileInstance,
         cachedChecksums);
-    string json = JsonSerializer.Serialize(newEditableClip, new JsonSerializerOptions
-    {
-        WriteIndented = true,
-        InferClosedTypePolymorphism = true,
-        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-        IncludeFields = true,
-        Converters = { new JsonStringEnumConverter() }
-    });
-    string outputPath = Path.Combine(Directory.GetCurrentDirectory(), $"{name}.json");
-    Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-    File.WriteAllText(outputPath, json);
+    // string json = JsonSerializer.Serialize(newEditableClip, new JsonSerializerOptions
+    // {
+    //     WriteIndented = true,
+    //     InferClosedTypePolymorphism = true,
+    //     NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    //     IncludeFields = true,
+    //     Converters = { new JsonStringEnumConverter() }
+    // });
+    // string outputPath = Path.Combine(Directory.GetCurrentDirectory(), $"{name}.json");
+    // Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+    // File.WriteAllText(outputPath, json);
 
     AssetTypeValueField newClip = clipPrototype.Clone();
     AnimationClipSerializer.SerializeToUnity(newEditableClip, newClip, globalManagerAssetsFileInstance);
@@ -163,7 +164,7 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
         newFile,
         pathId,
         (int)AssetClassID.AnimationClip,
-        classPackageFile.GetClassDatabase(globalManagersFile.Metadata.UnityVersion));
+        classDatabaseFile);
     newFileInfo.SetNewData(newClip);
     newFile.AssetInfos.Add(newFileInfo);
 }
@@ -194,6 +195,8 @@ AssetBundleFile newBundle = new()
 AssetsFileWriter writer = new("MyNewBundle");
 newBundle.Write(writer);
 writer.Close();
+TimeSpan elapsed = stopwatch.Elapsed;
+Console.WriteLine($"{elapsed:c} seconds");
 
 void AddGameObjectPathsToCacheRecursive(AssetTypeValueField parentGameObject, string parentPath)
 {
@@ -218,7 +221,7 @@ void AddGameObjectPathsToCacheRecursive(AssetTypeValueField parentGameObject, st
         string path = string.IsNullOrEmpty(parentPath)
             ? childName
             : $"{parentPath}/{childName}";
-        uint pathHash = Crc32Algorithm.HashUTF8(path);
+        uint pathHash = Crc32Algorithm.HashUtf8(path);
         cachedChecksums[pathHash] = path;
         AddGameObjectPathsToCacheRecursive(childGameObject, path);
     }
