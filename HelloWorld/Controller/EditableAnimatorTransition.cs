@@ -1,4 +1,3 @@
-using AssetRipper.Checksum;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 
@@ -49,12 +48,12 @@ public class EditableAnimatorTransition
         transitionData["data"]["m_DestinationState"].AsUInt = (uint)statesToIndex[DestinationState];
 
         string transitionPath = $"{statePath} -> Base Layer.{DestinationState.NamedId}";
-        uint crc32TransitionPath = Crc32Algorithm.HashUTF8(transitionPath);
+        uint crc32TransitionPath = Crc32Algorithm.HashUtf8(transitionPath);
         transitionData["data"]["m_FullPathID"].AsUInt = crc32TransitionPath;
         EditableAnimatorController.AddTosEntry(tos, crc32TransitionPath, transitionPath);
 
         string transitionName = $"{state.NamedId} -> {DestinationState.NamedId}";
-        uint crc32TransitionName = Crc32Algorithm.HashUTF8(transitionName);
+        uint crc32TransitionName = Crc32Algorithm.HashUtf8(transitionName);
         transitionData["data"]["m_ID"].AsUInt = crc32TransitionName;
         EditableAnimatorController.AddTosEntry(tos, crc32TransitionName, transitionName);
 

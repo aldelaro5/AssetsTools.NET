@@ -1,4 +1,3 @@
-using AssetRipper.Checksum;
 using AssetsTools.NET;
 
 namespace HelloWorld.Controller;
@@ -49,7 +48,7 @@ public class EditableAnimatorCondition
 
     internal void SerializeToUnity(AssetTypeValueField conditionData)
     {
-        conditionData["data"]["m_EventID"].AsUInt = Crc32Algorithm.HashUTF8(Parameter.Name);
+        conditionData["data"]["m_EventID"].AsUInt = Crc32Algorithm.HashUtf8(Parameter.Name);
         conditionData["data"]["m_ConditionMode"].AsInt = (int)Mode;
         conditionData["data"]["m_EventThreshold"].AsFloat = FloatValueThreshold;
     }

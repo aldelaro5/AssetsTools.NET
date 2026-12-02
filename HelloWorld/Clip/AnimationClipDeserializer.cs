@@ -218,7 +218,7 @@ public static class AnimationClipDeserializer
         List<StreamedFrame> frames = [];
         for (int i = 0; i < streamedDataArray.Children.Count; i++)
         {
-            float time = BitConverter.UInt32BitsToSingle(streamedDataArray[i].AsUInt);
+            float time = BitConverter.ToSingle(BitConverter.GetBytes(streamedDataArray[i].AsUInt), 0);
             i++;
 
             uint curveCount = streamedDataArray[i].AsUInt;
@@ -228,13 +228,13 @@ public static class AnimationClipDeserializer
                 i++;
                 uint bindingIndex = streamedDataArray[i].AsUInt;
                 i++;
-                float coefficientX = BitConverter.UInt32BitsToSingle(streamedDataArray[i].AsUInt);
+                float coefficientX = BitConverter.ToSingle(BitConverter.GetBytes(streamedDataArray[i].AsUInt), 0);
                 i++;
-                float coefficientY = BitConverter.UInt32BitsToSingle(streamedDataArray[i].AsUInt);
+                float coefficientY = BitConverter.ToSingle(BitConverter.GetBytes(streamedDataArray[i].AsUInt), 0);
                 i++;
-                float coefficientZ = BitConverter.UInt32BitsToSingle(streamedDataArray[i].AsUInt);
+                float coefficientZ = BitConverter.ToSingle(BitConverter.GetBytes(streamedDataArray[i].AsUInt), 0);
                 i++;
-                float value = BitConverter.UInt32BitsToSingle(streamedDataArray[i].AsUInt);
+                float value = BitConverter.ToSingle(BitConverter.GetBytes(streamedDataArray[i].AsUInt), 0);
 
                 StreamedCurveKey curveKey = new()
                 {
@@ -480,9 +480,9 @@ public static class AnimationClipDeserializer
         float lastFrameTime = stopTime;
         if (lastFrameTime != 0f && frames.Count > 1)
         {
-            int stopTimeIndex = (int)float.Round(stopTime * 60);
+            int stopTimeIndex = (int)Math.Round(stopTime * 60);
             StreamedFrame lastStreamedFrame = frames[^2];
-            int lastStreamedFrameIndex = lastStreamedFrame.Time > 0 ? (int)float.Round(lastStreamedFrame.Time * 60) : 0;
+            int lastStreamedFrameIndex = lastStreamedFrame.Time > 0 ? (int)Math.Round(lastStreamedFrame.Time * 60) : 0;
             if (stopTimeIndex - lastStreamedFrameIndex == 1)
             {
                 // check if last StreamedFrame has a PPtrCurve, because it adds 1 extra frame to MuscleClip.StopTime

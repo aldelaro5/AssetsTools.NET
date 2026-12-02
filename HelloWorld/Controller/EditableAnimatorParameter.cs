@@ -1,4 +1,3 @@
-using AssetRipper.Checksum;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 
@@ -35,7 +34,7 @@ public closed class EditableAnimatorParameter
         AssetTypeValueField boolDefaultValues,
         AssetTypeValueField tos)
     {
-        uint crc32Name = Crc32Algorithm.HashUTF8(Name);
+        uint crc32Name = Crc32Algorithm.HashUtf8(Name);
         EditableAnimatorController.AddTosEntry(tos, crc32Name, Name);
         parameterData["m_ID"].AsUInt = crc32Name;
         switch (this)
