@@ -79,7 +79,12 @@ public static class AnimationClipSerializer
         
         bool hasAnyCurveData = orderedCurves.Count > 0;
         bool onlyConstants = hasAnyCurveData && orderedCurves.All(x => x.IsConstantCurve.Value);
-        List<uint> rawStream = BuildClipStreamData(streamedFrames, nonConstantCurvesWithDimensions, hasAnyCurveData);
+        List<uint> rawStream = BuildClipStreamData(streamedFrames, nonConstantCurvesWithDimensions);
+        if (hasAnyCurveData)
+        {
+            rawStream.Add(BitConverter.ToUInt32(BitConverter.GetBytes(float.PositiveInfinity), 0));
+            rawStream.Add(0);
+        }
         FillGeneralClipInfo(editableClip, clipPrototype, hasAnyCurveData, onlyConstants, nonConstantCurves);
         
         AssetTypeValueField streamData = clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["data"]["Array"];
@@ -116,8 +121,7 @@ public static class AnimationClipSerializer
 
     private static List<uint> BuildClipStreamData(
         Dictionary<float, List<StreamedCurveKey>> streamedFrames,
-        List<EditableAnimationCurve> nonConstantCurvesWithDimensions,
-        bool hasAnyCurveData)
+        List<EditableAnimationCurve> nonConstantCurvesWithDimensions)
     {
         List<uint> rawStream = [];
         if (streamedFrames.TryGetValue(0, out List<StreamedCurveKey>? firstFrameCurveKeys))
@@ -196,12 +200,6 @@ public static class AnimationClipSerializer
 
             rawStream.AddRange(rawKeyFrame);
         }
-
-        if (hasAnyCurveData)
-        {
-            rawStream.Add(BitConverter.ToUInt32(BitConverter.GetBytes(float.PositiveInfinity), 0));
-            rawStream.Add(0);
-        }
         return rawStream;
     }
 
@@ -229,13 +227,14 @@ public static class AnimationClipSerializer
         }
         else
         {
-            float maxFrameTime = nonConstantCurves.Max(x => x.GetKeyFrameTimes().Max());
-            minFrameTime = nonConstantCurves.Min(x => x.GetKeyFrameTimes().Min());
+            int maxFrameNumber = nonConstantCurves.Max(x => x.GetKeyFrameTimes().Max());
+            float maxFrameTime = maxFrameNumber / 60f;
+            minFrameTime = nonConstantCurves.Min(x => x.GetKeyFrameTimes().Min()) / 60f;
             
             stopTime = maxFrameTime;
             bool lastFrameHasPPtrCurve = nonConstantCurves
                 .OfType<EditableAnimationSpriteCurve>()
-                .Any(x => x.KeyFrames.Any(f => f.TimeInSeconds == stopTime));
+                .Any(x => x.KeyFrames.ContainsKey(maxFrameNumber));
             if (lastFrameHasPPtrCurve)
                 stopTime += 1f / 60f;
             float frameCountFloat = stopTime * 60f + 0.999999994f;

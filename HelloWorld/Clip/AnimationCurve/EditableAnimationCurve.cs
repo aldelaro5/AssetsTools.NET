@@ -6,7 +6,7 @@ namespace HelloWorld.Clip.AnimationCurve;
 public closed class EditableAnimationCurve
 {
     public string GameObjectPath { get; set; }
-    internal abstract IReadOnlyList<float> GetKeyFrameTimes();
+    internal abstract IList<int> GetKeyFrameTimes();
     internal abstract Lazy<bool> IsConstantCurve { get; }
     internal abstract void FillConstants(AssetTypeValueField constantsArray, List<AssetPPtr> pPtrMapping);
     internal abstract void FillValueDeltas(AssetTypeValueField valueDeltasArray);

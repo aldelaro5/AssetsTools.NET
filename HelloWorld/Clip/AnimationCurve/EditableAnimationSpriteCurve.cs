@@ -5,28 +5,27 @@ namespace HelloWorld.Clip.AnimationCurve;
 
 public class EditableAnimationSpriteCurve : EditableAnimationCurve
 {
-    internal override IReadOnlyList<float> GetKeyFrameTimes() => KeyFrames
-        .Select(x => x.TimeInSeconds)
-        .ToList()
-        .AsReadOnly();
+    public SortedList<int, EditableAnimationKeyframePPtr> KeyFrames { get; } = [];
+    public EditableAnimationSpriteCurve(string path) : base(path) { }
+
+    internal override IList<int> GetKeyFrameTimes() => KeyFrames.Keys;
 
     internal override Lazy<bool> IsConstantCurve => new(() => false);
     internal override void FillConstants(AssetTypeValueField constantsArray, List<AssetPPtr> pPtrMapping)
     {
         AssetTypeValueField newConstant = ValueBuilder.DefaultValueFieldFromArrayTemplate(constantsArray);
         newConstant.AsFloat = pPtrMapping.Count;
-        pPtrMapping.Add(KeyFrames[0].Value);
+        pPtrMapping.Add(KeyFrames.Values[0].Value);
         constantsArray.Children.Add(newConstant);
-        foreach (EditableAnimationKeyframePPtr keyFrame in KeyFrames)
+        foreach (EditableAnimationKeyframePPtr keyFrame in KeyFrames.Values)
             keyFrame.MappedValue = newConstant.AsFloat;
     }
 
     internal override void FillValueDeltas(AssetTypeValueField valueDeltasArray)
     {
         AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltasArray);
-        List<EditableAnimationKeyframePPtr> orderedFrames = KeyFrames.OrderBy(x => x.TimeInSeconds).ToList();
-        float start = orderedFrames[0].MappedValue;
-        float stop = orderedFrames[^1].MappedValue;
+        float start = KeyFrames.Values[0].MappedValue;
+        float stop = KeyFrames.Values[^1].MappedValue;
         newValueDelta["m_Start"].AsFloat = start;
         newValueDelta["m_Stop"].AsFloat = stop;
         valueDeltasArray.Children.Add(newValueDelta);
@@ -37,19 +36,17 @@ public class EditableAnimationSpriteCurve : EditableAnimationCurve
         Dictionary<float, List<StreamedCurveKey>> streamedFrames,
         List<AssetPPtr> pPtrMapping)
     {
-        foreach (EditableAnimationKeyframePPtr keyframePPtr in KeyFrames.OrderBy(x => x.TimeInSeconds))
+        foreach (KeyValuePair<int, EditableAnimationKeyframePPtr> keyframePPtr in KeyFrames)
         {
-            if (!streamedFrames.TryGetValue(keyframePPtr.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
+            float timeInSeconds = keyframePPtr.Key / 60f;
+            if (!streamedFrames.TryGetValue(timeInSeconds, out List<StreamedCurveKey>? keyFrames))
             {
-                streamedFrames[keyframePPtr.TimeInSeconds] = [];
-                keyFrames = streamedFrames[keyframePPtr.TimeInSeconds];
+                streamedFrames[timeInSeconds] = [];
+                keyFrames = streamedFrames[timeInSeconds];
             }
-            keyframePPtr.AddDataToStreamedFrames(baseBindingIndex, keyFrames, pPtrMapping);
+            keyframePPtr.Value.AddDataToStreamedFrames(baseBindingIndex, keyFrames, pPtrMapping);
         }
     }
-
-    public List<EditableAnimationKeyframePPtr> KeyFrames { get; } = [];
-    public EditableAnimationSpriteCurve(string path) : base(path) { }
 
     internal override void SerializeBindingToUnity(AssetTypeValueField newBinding)
     {
