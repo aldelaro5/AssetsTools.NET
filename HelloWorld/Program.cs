@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
-using HelloWorld;
 using HelloWorld.Clip;
 using HelloWorld.Controller;
 
@@ -75,8 +74,8 @@ AssetsFile newFile = new()
 AssetFileInfo beeController = controllers.Single(x => x.PathId == 8008);
 AssetTypeValueField beeControllerBaseField = manager.GetBaseField(resourcesFileInstance, beeController);
 AssetTypeValueField controllerPrototype = beeControllerBaseField.Clone();
-AssetTypeValueField blendTreeConstantClonedPrototype = MakeBlendTreeConstantPrototype(controllerPrototype);
-MakeControllerPrototype(controllerPrototype);
+AssetTypeValueField blendTreeConstantClonedPrototype = EditableAnimatorController.MakeBlendTreeConstantPrototype(controllerPrototype);
+EditableAnimatorController.MakeControllerPrototype(controllerPrototype);
 
 foreach (AssetFileInfo controller in controllers)
 {
@@ -93,7 +92,7 @@ foreach (AssetFileInfo controller in controllers)
 
     AssetTypeValueField newController = controllerPrototype.Clone();
     newEditableController.SerializeToUnity(newController, blendTreeConstantClonedPrototype);
-    WireAnimationClipPPtr(newController, controllerBaseField);
+    EditableAnimatorController.WireAnimationClipPPtr(newController, controllerBaseField);
     
     AssetFileInfo newFileInfo = AssetFileInfo.Create(
         newFile,
@@ -104,7 +103,6 @@ foreach (AssetFileInfo controller in controllers)
     newFile.AssetInfos.Add(newFileInfo);
 }
 
-Dictionary<uint, string> cachedChecksums = new() { { 0, string.Empty } };
 foreach (AssetFileInfo animatorFile in resourcesFile.GetAssetsOfType(AssetClassID.Animator))
 {
     AssetTypeValueField animator = manager.GetBaseField(resourcesFileInstance, animatorFile);
@@ -113,13 +111,13 @@ foreach (AssetFileInfo animatorFile in resourcesFile.GetAssetsOfType(AssetClassI
         continue;
     AssetFileInfo gameObjectFile = resourcesFile.GetAssetInfo(pPtr.PathId);
     AssetTypeValueField gameObject = manager.GetBaseField(resourcesFileInstance, gameObjectFile);
-    AddGameObjectPathsToCacheRecursive(gameObject, "");
+    Crc32Cache.AddGameObjectPathsToCacheRecursive(manager, resourcesFileInstance, gameObject, "");
 }
 
 AssetFileInfo beeIdleClip = clips.Single(x => x.PathId == 4776);
 AssetTypeValueField beeIdleClipBaseField = manager.GetBaseField(resourcesFileInstance, beeIdleClip);
 AssetTypeValueField clipPrototype = beeIdleClipBaseField.Clone();
-MakeClipPrototype(clipPrototype);
+AnimationClipSerializer.MakeClipPrototype(clipPrototype);
 
 foreach (AssetFileInfo clip in clips)
 {
@@ -137,8 +135,7 @@ foreach (AssetFileInfo clip in clips)
     EditableAnimationClip newEditableClip = AnimationClipDeserializer.ReadFromSerialized(
         clipBaseField,
         manager,
-        globalManagerAssetsFileInstance,
-        cachedChecksums);
+        globalManagerAssetsFileInstance);
     // string json = JsonSerializer.Serialize(newEditableClip, new JsonSerializerOptions
     // {
     //     WriteIndented = true,
@@ -192,91 +189,3 @@ newBundle.Write(writer);
 writer.Close();
 TimeSpan elapsed = stopwatch.Elapsed;
 Console.WriteLine($"{elapsed:c} seconds");
-
-void AddGameObjectPathsToCacheRecursive(AssetTypeValueField parentGameObject, string parentPath)
-{
-    AssetPPtr pPtrTransform = AssetPPtr.FromField(parentGameObject["m_Component"]["Array"][0]["component"]);
-    AssetFileInfo transformFile = resourcesFile.GetAssetInfo(pPtrTransform.PathId);
-    AssetTypeValueField transform = manager.GetBaseField(resourcesFileInstance, transformFile);
-    foreach (AssetTypeValueField child in transform["m_Children"]["Array"])
-    {
-        AssetPPtr pPtrChildTransform = AssetPPtr.FromField(child);
-        if (pPtrChildTransform.IsNull())
-            continue;
-        AssetFileInfo childTransformFile = resourcesFile.GetAssetInfo(pPtrChildTransform.PathId);
-        AssetTypeValueField childTransform = manager.GetBaseField(resourcesFileInstance, childTransformFile);
-        
-        AssetPPtr pPtrChildGameObject = AssetPPtr.FromField(childTransform["m_GameObject"]);
-        if (pPtrChildGameObject.IsNull())
-            continue;
-        AssetFileInfo childGameObjectFile = resourcesFile.GetAssetInfo(pPtrChildGameObject.PathId);
-        AssetTypeValueField childGameObject = manager.GetBaseField(resourcesFileInstance, childGameObjectFile);
-        
-        string childName = childGameObject["m_Name"].AsString;
-        string path = string.IsNullOrEmpty(parentPath)
-            ? childName
-            : $"{parentPath}/{childName}";
-        uint pathHash = Crc32Algorithm.HashUtf8(path);
-        cachedChecksums[pathHash] = path;
-        AddGameObjectPathsToCacheRecursive(childGameObject, path);
-    }
-}
-
-AssetTypeValueField MakeBlendTreeConstantPrototype(AssetTypeValueField controllerBaseField)
-{
-    return controllerBaseField["m_Controller"]["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"][0]["data"]["m_BlendTreeConstantArray"]["Array"][0].Clone();
-}
-
-void MakeControllerPrototype(AssetTypeValueField controllerBaseField)
-{
-    controllerBaseField["m_Name"].AsString = "";
-    controllerBaseField["m_TOS"]["Array"].Children.Clear();
-    controllerBaseField["m_ControllerSize"].AsUInt = 592;
-    controllerBaseField["m_Controller"]["m_Values"]["data"]["m_ValueArray"]["Array"].Children.Clear();
-    controllerBaseField["m_Controller"]["m_DefaultValues"]["data"]["m_FloatValues"]["Array"].Children.Clear();
-    controllerBaseField["m_Controller"]["m_DefaultValues"]["data"]["m_IntValues"]["Array"].Children.Clear();
-    controllerBaseField["m_Controller"]["m_DefaultValues"]["data"]["m_BoolValues"]["Array"].Children.Clear();
-    controllerBaseField["m_Controller"]["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"].Children.Clear();
-    controllerBaseField["m_AnimationClips"]["Array"].Children.Clear();
-}
-
-void MakeClipPrototype(AssetTypeValueField clipBaseField)
-{
-    clipBaseField["m_Name"].AsString = "";
-    clipBaseField["m_MuscleClipSize"].AsUInt = 0;
-    clipBaseField["m_HasGenericRootTransform"].AsBool = false;
-    clipBaseField["m_Events"]["Array"].Children.Clear();
-    
-    clipBaseField["m_ClipBindingConstant"]["genericBindings"]["Array"].Children.Clear();
-    clipBaseField["m_ClipBindingConstant"]["pptrCurveMapping"]["Array"].Children.Clear();
-    
-    clipBaseField["m_MuscleClip"]["m_AverageSpeed"]["x"].AsFloat = Single.NaN;
-    clipBaseField["m_MuscleClip"]["m_AverageSpeed"]["y"].AsFloat = Single.NaN;
-    clipBaseField["m_MuscleClip"]["m_AverageSpeed"]["z"].AsFloat = Single.NaN;
-    clipBaseField["m_MuscleClip"]["m_StopTime"].AsFloat = 0f;
-    clipBaseField["m_MuscleClip"]["m_AverageAngularSpeed"].AsFloat = Single.NaN;
-    clipBaseField["m_MuscleClip"]["m_ValueArrayDelta"]["Array"].Children.Clear();
-    clipBaseField["m_MuscleClip"]["m_LoopTime"].AsBool = true;
-    
-    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["data"]["Array"].Children.Clear();
-    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["curveCount"].AsUInt = 0;
-    
-    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_ConstantClip"]["data"]["Array"].Children.Clear();
-    
-    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_FrameCount"].AsInt = 0;
-    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_SampleRate"].AsFloat = 0;
-    clipBaseField["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_BeginTime"].AsFloat = 0;
-}
-
-void WireAnimationClipPPtr(AssetTypeValueField prototype, AssetTypeValueField original)
-{
-    AssetTypeValueField prototypeAnimationClips = prototype["m_AnimationClips"]["Array"];
-    AssetTypeValueField animationClips = original["m_AnimationClips"]["Array"];
-    foreach (AssetTypeValueField animationClip in animationClips)
-    {
-        AssetTypeValueField newAnimationClip = ValueBuilder.DefaultValueFieldFromArrayTemplate(prototypeAnimationClips);
-        newAnimationClip["m_FileID"].AsInt = 0;//1;
-        newAnimationClip["m_PathID"].AsInt = animationClip["m_PathID"].AsInt;
-        prototypeAnimationClips.Children.Add(newAnimationClip);
-    }
-}

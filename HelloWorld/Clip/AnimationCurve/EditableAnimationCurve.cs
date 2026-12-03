@@ -12,7 +12,7 @@ public closed class EditableAnimationCurve
     internal abstract void FillValueDeltas(AssetTypeValueField valueDeltasArray);
     internal abstract void AddKeyFramesToStreamedFrames(
         int baseBindingIndex,
-        Dictionary<float, List<StreamedCurveKey>> streamedFrames,
+        IDictionary<float, List<StreamedCurveKey>> streamedFrames,
         List<AssetPPtr> pPtrMapping);
     protected EditableAnimationCurve(string path) => GameObjectPath = path;
 
@@ -26,10 +26,9 @@ public closed class EditableAnimationCurve
     public static EditableAnimationCurve ReadCurveFromSerialized(
         AssetsManager assetsManager,
         AssetsFileInstance globalManagerAssetsFileInstance,
-        Dictionary<uint, string> cachedCrc32,
         AssetTypeValueField curveBinding)
     {
-        string path = cachedCrc32[curveBinding["path"].AsUInt];
+        string path = Crc32Cache.GameObjectPaths[curveBinding["path"].AsUInt];
         AssetClassID typeId = (AssetClassID)curveBinding["typeID"].AsInt;
         EditableAnimationCurve editableCurve = typeId switch
         {

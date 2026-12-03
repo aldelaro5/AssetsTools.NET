@@ -45,31 +45,31 @@ public class EditableAnimatorTransition
         string statePath,
         AssetTypeValueField tos)
     {
-        transitionData["data"]["m_DestinationState"].AsUInt = (uint)statesToIndex[DestinationState];
+        transitionData["m_DestinationState"].AsUInt = (uint)statesToIndex[DestinationState];
 
         string transitionPath = $"{statePath} -> Base Layer.{DestinationState.NamedId}";
         uint crc32TransitionPath = Crc32Algorithm.HashUtf8(transitionPath);
-        transitionData["data"]["m_FullPathID"].AsUInt = crc32TransitionPath;
+        transitionData["m_FullPathID"].AsUInt = crc32TransitionPath;
         EditableAnimatorController.AddTosEntry(tos, crc32TransitionPath, transitionPath);
 
         string transitionName = $"{state.NamedId} -> {DestinationState.NamedId}";
         uint crc32TransitionName = Crc32Algorithm.HashUtf8(transitionName);
-        transitionData["data"]["m_ID"].AsUInt = crc32TransitionName;
+        transitionData["m_ID"].AsUInt = crc32TransitionName;
         EditableAnimatorController.AddTosEntry(tos, crc32TransitionName, transitionName);
 
-        transitionData["data"]["m_TransitionDuration"].AsFloat = TransitionDuration;
-        transitionData["data"]["m_TransitionOffset"].AsFloat = TransitionOffset;
-        transitionData["data"]["m_ExitTime"].AsFloat = ExitTime;
-        transitionData["data"]["m_HasExitTime"].AsBool = true;
-        transitionData["data"]["m_HasFixedDuration"].AsBool = true;
-        transitionData["data"]["m_OrderedInterruption"].AsBool = true;
-        transitionData["data"]["m_CanTransitionToSelf"].AsBool = true;
+        transitionData["m_TransitionDuration"].AsFloat = TransitionDuration;
+        transitionData["m_TransitionOffset"].AsFloat = TransitionOffset;
+        transitionData["m_ExitTime"].AsFloat = ExitTime;
+        transitionData["m_HasExitTime"].AsBool = true;
+        transitionData["m_HasFixedDuration"].AsBool = true;
+        transitionData["m_OrderedInterruption"].AsBool = true;
+        transitionData["m_CanTransitionToSelf"].AsBool = true;
 
-        AssetTypeValueField conditions = transitionData["data"]["m_ConditionConstantArray"]["Array"];
+        AssetTypeValueField conditions = transitionData["m_ConditionConstantArray"]["Array"];
         foreach (EditableAnimatorCondition condition in Conditions)
         {
             AssetTypeValueField conditionData = ValueBuilder.DefaultValueFieldFromArrayTemplate(conditions);
-            condition.SerializeToUnity(conditionData);
+            condition.SerializeToUnity(conditionData["data"]);
             conditions.Children.Add(conditionData);
         }
     }

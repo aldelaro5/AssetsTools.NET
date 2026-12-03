@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using AssetsTools.NET;
@@ -7,42 +6,43 @@ using HelloWorld.Clip.AnimationCurve;
 
 namespace HelloWorld.Clip;
 
+internal class SerializedStreamedFrame
+{
+    public required float Time { get; set; }
+    public List<SerializedCurveKey> Curves { get; } = [];
+}
+    
+internal class SerializedCurveKey
+{
+    public required uint BindingIndex { get; init; }
+    public required float CoefficientX { get; init; }
+    public required float CoefficientY { get; init; }
+    public required float CoefficientZ { get; init; }
+    public float InSlope { get; set; }
+    public float OutSlope { get; set; }
+    public required float Value { get; init; }
+}
+
 public static class AnimationClipDeserializer
 {
-    private class StreamedFrame
-    {
-        public required float Time { get; set; }
-        public List<StreamedCurveKey> Curves { get; } = [];
-    }
-    
-    private class StreamedCurveKey
-    {
-        public required uint BindingIndex { get; init; }
-        public required float CoefficientX { get; init; }
-        public required float CoefficientY { get; init; }
-        public required float CoefficientZ { get; init; }
-        public float InSlope { get; set; }
-        public float OutSlope { get; set; }
-        public required float Value { get; init; }
-    }
-    
     public static EditableAnimationClip ReadFromSerialized(
         AssetTypeValueField clip,
         AssetsManager assetsManager,
-        AssetsFileInstance globalManagerAssetsFileInstance,
-        Dictionary<uint, string> cachedCrc32)
+        AssetsFileInstance globalManagerAssetsFileInstance)
     {
         EditableAnimationClip editableClip = new(clip["m_Name"].AsString);
-        editableClip.Loop = clip["m_MuscleClip"]["m_LoopTime"].AsBool;
+        AssetTypeValueField muscleClip = clip["m_MuscleClip"];
+        editableClip.Loop = muscleClip["m_LoopTime"].AsBool;
         foreach (AssetTypeValueField animationEvent in clip["m_Events"]["Array"])
         {
             EditableAnimationEvent newAnimationEvent = EditableAnimationEvent.ReadFromSerialized(animationEvent);
             editableClip.Events.Add(newAnimationEvent);
         }
 
-        foreach (AssetTypeValueField curveBinding in clip["m_ClipBindingConstant"]["genericBindings"]["Array"])
+        AssetTypeValueField clipBindingData = clip["m_ClipBindingConstant"];
+        foreach (AssetTypeValueField curveBinding in clipBindingData["genericBindings"]["Array"])
         {
-            EditableAnimationCurve editableCurve = EditableAnimationCurve.ReadCurveFromSerialized(assetsManager, globalManagerAssetsFileInstance, cachedCrc32, curveBinding);
+            EditableAnimationCurve editableCurve = EditableAnimationCurve.ReadCurveFromSerialized(assetsManager, globalManagerAssetsFileInstance, curveBinding);
             editableClip.AnimationCurves.Add(editableCurve);
         }
 
@@ -57,29 +57,29 @@ public static class AnimationClipDeserializer
         }
 
         List<AssetPPtr> pPtrMapping = [];
-        foreach (AssetTypeValueField pPtr in clip["m_ClipBindingConstant"]["pptrCurveMapping"]["Array"])
+        foreach (AssetTypeValueField pPtr in clipBindingData["pptrCurveMapping"]["Array"])
             pPtrMapping.Add(AssetPPtr.FromField(pPtr));
 
-        AssetTypeValueField clipData = clip["m_MuscleClip"]["m_Clip"]["data"];
+        AssetTypeValueField clipData = muscleClip["m_Clip"]["data"];
         AssetTypeValueField streamedClip = clipData["m_StreamedClip"];
         AssetTypeValueField streamedDataArray = streamedClip["data"]["Array"];
-        List<StreamedFrame> frames = GetFramesInClip(streamedDataArray);
+        List<SerializedStreamedFrame> frames = GetFramesInClip(streamedDataArray);
         ProcessStreamedFrames(frames, curvesWithDimension, pPtrMapping);
-        ProcessConstants(clip, streamedClip, clipData, frames, curvesWithDimension, pPtrMapping);
+        ProcessConstants(muscleClip, streamedClip, clipData, frames, curvesWithDimension, pPtrMapping);
 
         return editableClip;
     }
 
-    private static List<StreamedFrame> GetFramesInClip(AssetTypeValueField streamedDataArray)
+    private static List<SerializedStreamedFrame> GetFramesInClip(AssetTypeValueField streamedDataArray)
     {
-        List<StreamedFrame> frames = [];
+        List<SerializedStreamedFrame> frames = [];
         for (int i = 0; i < streamedDataArray.Children.Count; i++)
         {
             float time = BitConverter.ToSingle(BitConverter.GetBytes(streamedDataArray[i].AsUInt), 0);
             i++;
 
             uint curveCount = streamedDataArray[i].AsUInt;
-            StreamedFrame frame = new() { Time = time };
+            SerializedStreamedFrame frame = new() { Time = time };
             for (int j = 0; j < curveCount; j++)
             {
                 i++;
@@ -93,7 +93,7 @@ public static class AnimationClipDeserializer
                 i++;
                 float value = BitConverter.ToSingle(BitConverter.GetBytes(streamedDataArray[i].AsUInt), 0);
 
-                StreamedCurveKey curveKey = new()
+                SerializedCurveKey curveKey = new()
                 {
                     BindingIndex = bindingIndex,
                     CoefficientX = coefficientX,
@@ -109,7 +109,7 @@ public static class AnimationClipDeserializer
         return frames;
     }
 
-    private static void ProcessStreamedFrames(List<StreamedFrame> frames, List<EditableAnimationCurve> curvesWithDimension, List<AssetPPtr> pPtrMapping)
+    private static void ProcessStreamedFrames(List<SerializedStreamedFrame> frames, List<EditableAnimationCurve> curvesWithDimension, List<AssetPPtr> pPtrMapping)
     {
         // First frame is float.MinValue so it needs fixing
         if (frames.Count > 1)
@@ -118,12 +118,11 @@ public static class AnimationClipDeserializer
         int actualFrameCount = frames.Count - 1;
         for (int i = 0; i < actualFrameCount; i++)
         {
-            StreamedFrame frame = frames[i];
-            float time = frame.Time;
+            SerializedStreamedFrame frame = frames[i];
             bool isLastFrame = i == actualFrameCount - 1;
             for (int j = 0; j < frame.Curves.Count; j++)
             {
-                StreamedCurveKey curveKey = frame.Curves[j];
+                SerializedCurveKey curveKey = frame.Curves[j];
                 EditableAnimationCurve bindingWithDimension = curvesWithDimension[(int)curveKey.BindingIndex];
                 switch (bindingWithDimension)
                 {
@@ -131,16 +130,16 @@ public static class AnimationClipDeserializer
                     {
                         if (i == 0)
                             continue;
-                        StreamedCurveKey curve = frame.Curves[j];
+                        SerializedCurveKey curve = frame.Curves[j];
                         if (!isLastFrame && TryGetNextFrame(
                                 frames,
                                 i,
                                 curveKey.BindingIndex,
-                                out StreamedFrame? nextFrame,
+                                out SerializedStreamedFrame? nextFrame,
                                 out int nextCurveIndex))
                         {
-                            StreamedCurveKey nextCurve = nextFrame.Curves[nextCurveIndex];
-                            CalculateSlopes(time, nextFrame.Time, curve, nextCurve);
+                            SerializedCurveKey nextCurve = nextFrame.Curves[nextCurveIndex];
+                            CalculateSlopes(frame.Time, nextFrame.Time, curve, nextCurve);
                         }
                         EditableAnimationKeyframeFloat newKeyFrame = new(
                             curve.InSlope,
@@ -162,16 +161,16 @@ public static class AnimationClipDeserializer
                         List<float> values = [0, 0, 0];
                         for (int k = 0; k < 3; k++)
                         {
-                            StreamedCurveKey curve = frame.Curves[j + k];
+                            SerializedCurveKey curve = frame.Curves[j + k];
                             if (!isLastFrame && TryGetNextFrame(
                                     frames,
                                     i,
                                     curve.BindingIndex,
-                                    out StreamedFrame? nextFrame,
+                                    out SerializedStreamedFrame? nextFrame,
                                     out int nextCurveIndex))
                             {
-                                StreamedCurveKey nextCurve = nextFrame.Curves[nextCurveIndex];
-                                CalculateSlopes(time, nextFrame.Time, curve, nextCurve);
+                                SerializedCurveKey nextCurve = nextFrame.Curves[nextCurveIndex];
+                                CalculateSlopes(frame.Time, nextFrame.Time, curve, nextCurve);
                             }
                             inSlopes[k] = curve.InSlope;
                             outSlopes[k] = curve.OutSlope;
@@ -196,12 +195,12 @@ public static class AnimationClipDeserializer
             }
         }
     }
-    
+
     private static bool TryGetNextFrame(
-        List<StreamedFrame> streamedFrames,
+        List<SerializedStreamedFrame> streamedFrames,
         int currentFrame,
         uint bindingIndex,
-        [MaybeNullWhen(false)] out StreamedFrame nextFrame,
+        [MaybeNullWhen(false)] out SerializedStreamedFrame nextFrame,
         out int nextCurveIndex)
     {
         for (int frameIndex = currentFrame + 1; frameIndex < streamedFrames.Count; frameIndex++)
@@ -209,7 +208,7 @@ public static class AnimationClipDeserializer
             nextFrame = streamedFrames[frameIndex];
             for (nextCurveIndex = 0; nextCurveIndex < nextFrame.Curves.Count; nextCurveIndex++)
             {
-                StreamedCurveKey curve = nextFrame.Curves[nextCurveIndex];
+                SerializedCurveKey curve = nextFrame.Curves[nextCurveIndex];
                 if (curve.BindingIndex == bindingIndex)
                 {
                     return true;
@@ -221,7 +220,7 @@ public static class AnimationClipDeserializer
         return false;
     }
 
-    private static void CalculateSlopes(float time, float nextTime, StreamedCurveKey currentKey, StreamedCurveKey nextKey)
+    private static void CalculateSlopes(float time, float nextTime, SerializedCurveKey currentKey, SerializedCurveKey nextKey)
     {
         if (currentKey.CoefficientX != 0 ||
             currentKey.CoefficientY != 0 ||
@@ -242,10 +241,10 @@ public static class AnimationClipDeserializer
     }
 
     private static void ProcessConstants(
-        AssetTypeValueField clip,
+        AssetTypeValueField muscleClip,
         AssetTypeValueField streamedClip,
         AssetTypeValueField clipData,
-        List<StreamedFrame> frames,
+        List<SerializedStreamedFrame> frames,
         List<EditableAnimationCurve> curvesWithDimension,
         List<AssetPPtr> pPtrMapping)
     {
@@ -254,7 +253,7 @@ public static class AnimationClipDeserializer
             return;
 
         int streamedCurveCount = (int)streamedClip["curveCount"].AsUInt;
-        float stopTime = clip["m_MuscleClip"]["m_StopTime"].AsFloat;
+        float stopTime = muscleClip["m_StopTime"].AsFloat;
         List<float> constants = [];
         foreach (AssetTypeValueField data in constantsData)
             constants.Add(data.AsFloat);
@@ -304,18 +303,18 @@ public static class AnimationClipDeserializer
         }
     }
 
-    private static float GetLastConstantFrameTime(float stopTime, List<StreamedFrame> frames, List<EditableAnimationCurve> curvesWithDimension)
+    private static float GetLastConstantFrameTime(float stopTime, List<SerializedStreamedFrame> frames, List<EditableAnimationCurve> curvesWithDimension)
     {
         float lastFrameTime = stopTime;
         if (lastFrameTime != 0f && frames.Count > 1)
         {
             int stopTimeIndex = (int)Math.Round(stopTime * 60);
-            StreamedFrame lastStreamedFrame = frames[^2];
+            SerializedStreamedFrame lastStreamedFrame = frames[^2];
             int lastStreamedFrameIndex = lastStreamedFrame.Time > 0 ? (int)Math.Round(lastStreamedFrame.Time * 60) : 0;
             if (stopTimeIndex - lastStreamedFrameIndex == 1)
             {
                 // check if last StreamedFrame has a PPtrCurve, because it adds 1 extra frame to MuscleClip.StopTime
-                foreach (StreamedCurveKey curveKey in lastStreamedFrame.Curves)
+                foreach (SerializedCurveKey curveKey in lastStreamedFrame.Curves)
                 {
                     EditableAnimationCurve curve = curvesWithDimension[(int)curveKey.BindingIndex];
                     if (curve is not EditableAnimationSpriteCurve)

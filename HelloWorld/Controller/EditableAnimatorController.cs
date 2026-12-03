@@ -11,6 +11,39 @@ public class EditableAnimatorController
     public List<EditableAnimatorState> AnimationStates { get; } = [];
     public List<EditableAnimatorParameter> Parameters { get; } = [];
 
+    public static AssetTypeValueField MakeBlendTreeConstantPrototype(AssetTypeValueField controllerBaseField)
+    {
+        return controllerBaseField["m_Controller"]["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"][0]["data"]["m_BlendTreeConstantArray"]["Array"][0].Clone();
+    }
+
+    public static void MakeControllerPrototype(AssetTypeValueField controllerBaseField)
+    {
+        controllerBaseField["m_Name"].AsString = "";
+        controllerBaseField["m_TOS"]["Array"].Children.Clear();
+        controllerBaseField["m_ControllerSize"].AsUInt = 592;
+        AssetTypeValueField controller = controllerBaseField["m_Controller"];
+        controller["m_Values"]["data"]["m_ValueArray"]["Array"].Children.Clear();
+        AssetTypeValueField defaultValuesData = controller["m_DefaultValues"]["data"];
+        defaultValuesData["m_FloatValues"]["Array"].Children.Clear();
+        defaultValuesData["m_IntValues"]["Array"].Children.Clear();
+        defaultValuesData["m_BoolValues"]["Array"].Children.Clear();
+        controller["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"].Children.Clear();
+        controllerBaseField["m_AnimationClips"]["Array"].Children.Clear();
+    }
+
+    public static void WireAnimationClipPPtr(AssetTypeValueField prototype, AssetTypeValueField original)
+    {
+        AssetTypeValueField prototypeAnimationClips = prototype["m_AnimationClips"]["Array"];
+        AssetTypeValueField animationClips = original["m_AnimationClips"]["Array"];
+        foreach (AssetTypeValueField animationClip in animationClips)
+        {
+            AssetTypeValueField newAnimationClip = ValueBuilder.DefaultValueFieldFromArrayTemplate(prototypeAnimationClips);
+            newAnimationClip["m_FileID"].AsInt = 0;//1;
+            newAnimationClip["m_PathID"].AsInt = animationClip["m_PathID"].AsInt;
+            prototypeAnimationClips.Children.Add(newAnimationClip);
+        }
+    }
+
     internal static EditableAnimatorController ReadFromSerialized(AssetTypeValueField controllerBaseField)
     {
         string name = controllerBaseField["m_Name"].AsString;
@@ -21,8 +54,9 @@ public class EditableAnimatorController
         foreach (AssetTypeValueField stringEntry in tos)
             tosEntries.Add(stringEntry["first"].AsUInt, stringEntry["second"].AsString);
 
-        AssetTypeValueField parameters = controllerBaseField["m_Controller"]["m_Values"]["data"]["m_ValueArray"]["Array"];
-        AssetTypeValueField parametersDefaultValues = controllerBaseField["m_Controller"]["m_DefaultValues"]["data"];
+        AssetTypeValueField controller = controllerBaseField["m_Controller"];
+        AssetTypeValueField parameters = controller["m_Values"]["data"]["m_ValueArray"]["Array"];
+        AssetTypeValueField parametersDefaultValues = controller["m_DefaultValues"]["data"];
         Dictionary<uint, EditableAnimatorParameter> parametersByCrc32 = [];
         foreach (AssetTypeValueField parameter in parameters)
         {
@@ -35,8 +69,8 @@ public class EditableAnimatorController
             parametersByCrc32.Add(crc32ParameterName, editableParameter);
         }
 
-        AssetTypeValueField states = controllerBaseField["m_Controller"]["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"];
         Dictionary<int, EditableAnimatorState> statesByIndexes = [];
+        AssetTypeValueField states = controller["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"];
         for (int i = 0; i < states.Children.Count; i++)
         {
             AssetTypeValueField state = states.Children[i];
@@ -72,10 +106,13 @@ public class EditableAnimatorController
         AddTosEntry(tos, 756556552, "Base Layer");
         AddTosEntry(tos, 2105523844, "GravityWeight");
 
-        AssetTypeValueField parameters = controllerPrototype["m_Controller"]["m_Values"]["data"]["m_ValueArray"]["Array"];
-        AssetTypeValueField floatDefaultValues = controllerPrototype["m_Controller"]["m_DefaultValues"]["data"]["m_FloatValues"]["Array"];
-        AssetTypeValueField intDefaultValues = controllerPrototype["m_Controller"]["m_DefaultValues"]["data"]["m_IntValues"]["Array"];
-        AssetTypeValueField boolDefaultValues = controllerPrototype["m_Controller"]["m_DefaultValues"]["data"]["m_BoolValues"]["Array"];
+        AssetTypeValueField controller = controllerPrototype["m_Controller"];
+        AssetTypeValueField parameters = controller["m_Values"]["data"]["m_ValueArray"]["Array"];
+
+        AssetTypeValueField defaultValuesData = controller["m_DefaultValues"]["data"];
+        AssetTypeValueField floatDefaultValues = defaultValuesData["m_FloatValues"]["Array"];
+        AssetTypeValueField intDefaultValues = defaultValuesData["m_IntValues"]["Array"];
+        AssetTypeValueField boolDefaultValues = defaultValuesData["m_BoolValues"]["Array"];
 
         foreach (EditableAnimatorParameter parameter in Parameters)
         {
@@ -84,14 +121,14 @@ public class EditableAnimatorController
             parameters.Children.Add(parameterData);
         }
 
-        AssetTypeValueField states = controllerPrototype["m_Controller"]["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"];
+        AssetTypeValueField states = controller["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"];
         Dictionary<EditableAnimatorState, int> statesToIndex = AnimationStates
             .Select((x, i) => new { x, i })
             .ToDictionary(x => x.x, x => x.i);
         foreach (EditableAnimatorState state in AnimationStates)
         {
             AssetTypeValueField stateData = ValueBuilder.DefaultValueFieldFromArrayTemplate(states);
-            state.SerializeStateToUnity(stateData, statesToIndex, blendTreeConstantPrototype, tos);
+            state.SerializeStateToUnity(stateData["data"], statesToIndex, blendTreeConstantPrototype, tos);
             states.Children.Add(stateData);
         }
 

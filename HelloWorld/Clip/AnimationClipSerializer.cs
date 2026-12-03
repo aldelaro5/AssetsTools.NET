@@ -16,6 +16,40 @@ public class StreamedCurveKey
 
 public static class AnimationClipSerializer
 {
+    public static void MakeClipPrototype(AssetTypeValueField clipBaseField)
+    {
+        clipBaseField["m_Name"].AsString = "";
+        clipBaseField["m_MuscleClipSize"].AsUInt = 0;
+        clipBaseField["m_HasGenericRootTransform"].AsBool = false;
+        clipBaseField["m_Events"]["Array"].Children.Clear();
+
+        AssetTypeValueField clipBindings = clipBaseField["m_ClipBindingConstant"];
+        clipBindings["genericBindings"]["Array"].Children.Clear();
+        clipBindings["pptrCurveMapping"]["Array"].Children.Clear();
+
+        AssetTypeValueField muscleClip = clipBaseField["m_MuscleClip"];
+        AssetTypeValueField averageSpeed = muscleClip["m_AverageSpeed"];
+        averageSpeed["x"].AsFloat = float.NaN;
+        averageSpeed["y"].AsFloat = float.NaN;
+        averageSpeed["z"].AsFloat = float.NaN;
+        muscleClip["m_StopTime"].AsFloat = 0f;
+        muscleClip["m_AverageAngularSpeed"].AsFloat = float.NaN;
+        muscleClip["m_ValueArrayDelta"]["Array"].Children.Clear();
+        muscleClip["m_LoopTime"].AsBool = true;
+
+        AssetTypeValueField clipData = muscleClip["m_Clip"]["data"];
+        AssetTypeValueField streamedClip = clipData["m_StreamedClip"];
+        streamedClip["data"]["Array"].Children.Clear();
+        streamedClip["curveCount"].AsUInt = 0;
+    
+        clipData["m_ConstantClip"]["data"]["Array"].Children.Clear();
+
+        AssetTypeValueField denseClip = clipData["m_DenseClip"];
+        denseClip["m_FrameCount"].AsInt = 0;
+        denseClip["m_SampleRate"].AsFloat = 0;
+        denseClip["m_BeginTime"].AsFloat = 0;
+    }
+
     internal static void SerializeToUnity(
         EditableAnimationClip editableClip,
         AssetTypeValueField clipPrototype,
@@ -55,8 +89,9 @@ public static class AnimationClipSerializer
                 nonConstantCurvesWithDimensions.Add(animationCurve);
             }
         }
-        
-        AssetTypeValueField curveBindings = clipPrototype["m_ClipBindingConstant"]["genericBindings"]["Array"];
+
+        AssetTypeValueField clipBindingData = clipPrototype["m_ClipBindingConstant"];
+        AssetTypeValueField curveBindings = clipBindingData["genericBindings"]["Array"];
         foreach (EditableAnimationCurve animationCurve in orderedCurves)
         {
             AssetTypeValueField newBinding = ValueBuilder.DefaultValueFieldFromArrayTemplate(curveBindings);
@@ -65,7 +100,7 @@ public static class AnimationClipSerializer
         }
 
         List<AssetPPtr> pPtrs = [];
-        Dictionary<float, List<StreamedCurveKey>> streamedFrames = [];
+        SortedList<float, List<StreamedCurveKey>> streamedFrames = [];
         for (var i = 0; i < nonConstantCurvesWithDimensions.Count; i++)
         {
             EditableAnimationCurve curve = nonConstantCurvesWithDimensions[i];
@@ -74,8 +109,12 @@ public static class AnimationClipSerializer
                 i += 2;
         }
 
-        clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["curveCount"].AsUInt =
-            streamedFrames.Count > 0 ? (uint)streamedFrames.Max(x => x.Value.Count) : 0;
+        AssetTypeValueField muscleClip = clipPrototype["m_MuscleClip"];
+        AssetTypeValueField clipDataInMuscleClip = muscleClip["m_Clip"]["data"];
+        AssetTypeValueField streamedClip = clipDataInMuscleClip["m_StreamedClip"];
+        streamedClip["curveCount"].AsUInt = streamedFrames.Count > 0
+            ? (uint)streamedFrames.Max(x => x.Value.Count)
+            : 0;
         
         bool hasAnyCurveData = orderedCurves.Count > 0;
         bool onlyConstants = hasAnyCurveData && orderedCurves.All(x => x.IsConstantCurve.Value);
@@ -85,9 +124,15 @@ public static class AnimationClipSerializer
             rawStream.Add(BitConverter.ToUInt32(BitConverter.GetBytes(float.PositiveInfinity), 0));
             rawStream.Add(0);
         }
-        FillGeneralClipInfo(editableClip, clipPrototype, hasAnyCurveData, onlyConstants, nonConstantCurves);
+        FillGeneralClipInfo(
+            editableClip,
+            muscleClip,
+            clipDataInMuscleClip,
+            hasAnyCurveData,
+            onlyConstants,
+            nonConstantCurves);
         
-        AssetTypeValueField streamData = clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]["data"]["Array"];
+        AssetTypeValueField streamData = streamedClip["data"]["Array"];
         foreach (uint streamInt in rawStream)
         {
             AssetTypeValueField newInt = ValueBuilder.DefaultValueFieldFromArrayTemplate(streamData);
@@ -95,15 +140,15 @@ public static class AnimationClipSerializer
             streamData.Children.Add(newInt);
         }
 
-        AssetTypeValueField constants = clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_ConstantClip"]["data"]["Array"];
+        AssetTypeValueField constants = clipDataInMuscleClip["m_ConstantClip"]["data"]["Array"];
         foreach (EditableAnimationCurve curve in constantCurves)
             curve.FillConstants(constants, pPtrs);
 
-        AssetTypeValueField valueDeltas = clipPrototype["m_MuscleClip"]["m_ValueArrayDelta"]["Array"];
+        AssetTypeValueField valueDeltas = muscleClip["m_ValueArrayDelta"]["Array"];
         foreach (EditableAnimationCurve curve in orderedCurves)
             curve.FillValueDeltas(valueDeltas);
 
-        AssetTypeValueField pPtrMapping = clipPrototype["m_ClipBindingConstant"]["pptrCurveMapping"]["Array"];
+        AssetTypeValueField pPtrMapping = clipBindingData["pptrCurveMapping"]["Array"];
         foreach (AssetPPtr pPtr in pPtrs)
         {
             AssetTypeValueField newPPtr = ValueBuilder.DefaultValueFieldFromArrayTemplate(pPtrMapping);
@@ -120,7 +165,7 @@ public static class AnimationClipSerializer
     }
 
     private static List<uint> BuildClipStreamData(
-        Dictionary<float, List<StreamedCurveKey>> streamedFrames,
+        SortedList<float, List<StreamedCurveKey>> streamedFrames,
         List<EditableAnimationCurve> nonConstantCurvesWithDimensions)
     {
         List<uint> rawStream = [];
@@ -142,7 +187,7 @@ public static class AnimationClipSerializer
                 streamedFrames.Remove(0);
         }
         
-        List<float> orderedFrameTimes = streamedFrames.Keys.OrderBy(x => x).ToList();
+        IList<float> orderedFrameTimes = streamedFrames.Keys;
         for (var i = 0; i < orderedFrameTimes.Count; i++)
         {
             List<uint> rawKeyFrame = [];
@@ -205,7 +250,8 @@ public static class AnimationClipSerializer
 
     private static void FillGeneralClipInfo(
         EditableAnimationClip editableClip,
-        AssetTypeValueField clipPrototype,
+        AssetTypeValueField muscleClip,
+        AssetTypeValueField clipDataInMuscleClip,
         bool hasAnyCurveData,
         bool onlyConstants,
         List<EditableAnimationCurve> nonConstantCurves)
@@ -241,15 +287,17 @@ public static class AnimationClipSerializer
             frameCount = Math.Max(2, (int)frameCountFloat + 1);
         }
         
-        clipPrototype["m_MuscleClip"]["m_StopTime"].AsFloat = stopTime;
-        clipPrototype["m_MuscleClip"]["m_AverageSpeed"]["x"].AsFloat = stopTime == 0 ? float.NaN : 0;
-        clipPrototype["m_MuscleClip"]["m_AverageSpeed"]["y"].AsFloat = stopTime == 0 ? float.NaN : 0;
-        clipPrototype["m_MuscleClip"]["m_AverageSpeed"]["z"].AsFloat = stopTime == 0 ? float.NaN : 0;
-        clipPrototype["m_MuscleClip"]["m_AverageAngularSpeed"].AsFloat = stopTime == 0 ? float.NaN : 0;
-        clipPrototype["m_MuscleClip"]["m_LoopTime"].AsBool = hasAnyCurveData && editableClip.Loop;
-        
-        clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_FrameCount"].AsInt = frameCount;
-        clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_SampleRate"].AsFloat = hasAnyCurveData ? 60f : 0f;
-        clipPrototype["m_MuscleClip"]["m_Clip"]["data"]["m_DenseClip"]["m_BeginTime"].AsFloat = minFrameTime;
+        muscleClip["m_StopTime"].AsFloat = stopTime;
+        AssetTypeValueField averageSpeed = muscleClip["m_AverageSpeed"];
+        averageSpeed[0].AsFloat = stopTime == 0 ? float.NaN : 0;
+        averageSpeed[1].AsFloat = stopTime == 0 ? float.NaN : 0;
+        averageSpeed[2].AsFloat = stopTime == 0 ? float.NaN : 0;
+        muscleClip["m_AverageAngularSpeed"].AsFloat = stopTime == 0 ? float.NaN : 0;
+        muscleClip["m_LoopTime"].AsBool = hasAnyCurveData && editableClip.Loop;
+
+        AssetTypeValueField denseClip = clipDataInMuscleClip["m_DenseClip"];
+        denseClip["m_FrameCount"].AsInt = frameCount;
+        denseClip["m_SampleRate"].AsFloat = hasAnyCurveData ? 60f : 0f;
+        denseClip["m_BeginTime"].AsFloat = minFrameTime;
     }
 }
