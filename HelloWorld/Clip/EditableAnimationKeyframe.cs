@@ -6,6 +6,11 @@ namespace HelloWorld.Clip;
 public closed class EditableAnimationKeyframe
 {
     public float TimeInSeconds { get; set; }
+    internal abstract void AddDataToStreamedFrames(
+        int baseBindingIndex,
+        List<StreamedCurveKey> streamedCurveKeys,
+        List<AssetPPtr> pPtrMapping);
+    
     protected EditableAnimationKeyframe(float timeInSeconds)
     {
         TimeInSeconds = timeInSeconds;
@@ -28,6 +33,20 @@ public class EditableAnimationKeyframeFloat : EditableAnimationKeyframe
         OutSlope = outSlope;
         Value = value;
     }
+
+    internal override void AddDataToStreamedFrames(
+        int baseBindingIndex,
+        List<StreamedCurveKey> streamedCurveKeys,
+        List<AssetPPtr> pPtrMapping)
+    {
+        streamedCurveKeys.Add(new()
+        {
+            BindingIndex = (uint)baseBindingIndex,
+            InSlope = InSlope,
+            OutSlope = OutSlope,
+            Value = Value
+        });
+    }
 }
 
 public class EditableAnimationKeyframeVector : EditableAnimationKeyframe
@@ -46,6 +65,23 @@ public class EditableAnimationKeyframeVector : EditableAnimationKeyframe
         OutSlope = outSlope;
         Value = value;
     }
+
+    internal override void AddDataToStreamedFrames(
+        int baseBindingIndex,
+        List<StreamedCurveKey> streamedCurveKeys,
+        List<AssetPPtr> pPtrMapping)
+    {
+        for (int j = 0; j < 3; j++)
+        {
+            streamedCurveKeys.Add(new()
+            {
+                BindingIndex = (uint)(baseBindingIndex + j),
+                InSlope = InSlope[j],
+                OutSlope = OutSlope[j],
+                Value = Value[j]
+            });
+        }
+    }
 }
 
 public class EditableAnimationKeyframePPtr : EditableAnimationKeyframe
@@ -57,5 +93,22 @@ public class EditableAnimationKeyframePPtr : EditableAnimationKeyframe
         : base(timeInSeconds)
     {
         Value = value;
+    }
+
+    internal override void AddDataToStreamedFrames(
+        int baseBindingIndex,
+        List<StreamedCurveKey> streamedCurveKeys,
+        List<AssetPPtr> pPtrMapping)
+    {
+        StreamedCurveKey newCurveKey = new()
+        {
+            BindingIndex = (uint)baseBindingIndex,
+            InSlope = 0,
+            OutSlope = 0,
+            Value = pPtrMapping.Count
+        };
+        streamedCurveKeys.Add(newCurveKey);
+        pPtrMapping.Add(Value);
+        MappedValue = newCurveKey.Value;
     }
 }
