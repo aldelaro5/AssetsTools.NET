@@ -1,6 +1,8 @@
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 
+// ReSharper disable CompareOfFloatsByEqualityOperator
+
 namespace HelloWorld.Clip.AnimationCurve;
 
 public enum FieldCurveBindingType
@@ -57,7 +59,7 @@ public class EditableAnimationFieldBoundCurve : EditableAnimationCurve
 
     internal override void AddKeyFramesToStreamedFrames(
         int baseBindingIndex,
-        Dictionary<float, List<StreamedCurveKey>> streamedFrames,
+        IDictionary<float, List<StreamedCurveKey>> streamedFrames,
         List<AssetPPtr> pPtrMapping)
     {
         foreach (KeyValuePair<int, EditableAnimationKeyframeFloat> keyframeFloat in KeyFrames)
@@ -76,22 +78,23 @@ public class EditableAnimationFieldBoundCurve : EditableAnimationCurve
     {
         base.SerializeBindingToUnity(newBinding);
         newBinding["attribute"].AsUInt = Crc32Algorithm.HashUtf8(FieldName);
+        AssetTypeValueField script = newBinding["script"];
         switch (CurveType)
         {
             case FieldCurveBindingType.GameObject:
             case FieldCurveBindingType.SpriteRenderer:
             case FieldCurveBindingType.MeshCollider:
-                newBinding["script"]["m_FileID"].AsInt = 0;
-                newBinding["script"]["m_PathID"].AsLong = 0;
+                script["m_FileID"].AsInt = 0;
+                script["m_PathID"].AsLong = 0;
                 break;
             // TODO: stop hardcoding this
             case FieldCurveBindingType.MidPos:
-                newBinding["script"]["m_FileID"].AsInt = 1;
-                newBinding["script"]["m_PathID"].AsLong = 163;
+                script["m_FileID"].AsInt = 1;
+                script["m_PathID"].AsLong = 163;
                 break;
             case FieldCurveBindingType.SpriteBounce:
-                newBinding["script"]["m_FileID"].AsInt = 1;
-                newBinding["script"]["m_PathID"].AsLong = 162;
+                script["m_FileID"].AsInt = 1;
+                script["m_PathID"].AsLong = 162;
                 break;
             default:
                 throw new ArgumentOutOfRangeException();

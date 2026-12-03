@@ -33,7 +33,7 @@ public class EditableAnimationSpriteCurve : EditableAnimationCurve
 
     internal override void AddKeyFramesToStreamedFrames(
         int baseBindingIndex,
-        Dictionary<float, List<StreamedCurveKey>> streamedFrames,
+        IDictionary<float, List<StreamedCurveKey>> streamedFrames,
         List<AssetPPtr> pPtrMapping)
     {
         foreach (KeyValuePair<int, EditableAnimationKeyframePPtr> keyframePPtr in KeyFrames)
@@ -52,8 +52,9 @@ public class EditableAnimationSpriteCurve : EditableAnimationCurve
     {
         base.SerializeBindingToUnity(newBinding);
         newBinding["attribute"].AsUInt = 0;
-        newBinding["script"]["m_FileID"].AsInt = 0;
-        newBinding["script"]["m_PathID"].AsLong = 0;
+        AssetTypeValueField script = newBinding["script"];
+        script["m_FileID"].AsInt = 0;
+        script["m_PathID"].AsLong = 0;
         newBinding["typeID"].AsInt = (int)AssetClassID.SpriteRenderer;
         newBinding["customType"].AsByte = 23;
         newBinding["isPPtrCurve"].AsBool = true;

@@ -2,6 +2,8 @@ using System.Numerics;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 
+// ReSharper disable CompareOfFloatsByEqualityOperator
+
 namespace HelloWorld.Clip.AnimationCurve;
 
 public enum TransformCurveType
@@ -61,7 +63,7 @@ public class EditableAnimationTransformCurve : EditableAnimationCurve
 
     internal override void AddKeyFramesToStreamedFrames(
         int baseBindingIndex,
-        Dictionary<float, List<StreamedCurveKey>> streamedFrames,
+        IDictionary<float, List<StreamedCurveKey>> streamedFrames,
         List<AssetPPtr> pPtrMapping)
     {
         foreach (KeyValuePair<int, EditableAnimationKeyframeVector> keyframeVector in KeyFrames)
@@ -80,8 +82,9 @@ public class EditableAnimationTransformCurve : EditableAnimationCurve
     {
         base.SerializeBindingToUnity(newBinding);
         newBinding["attribute"].AsUInt = (uint)CurveType;
-        newBinding["script"]["m_FileID"].AsInt = 0;
-        newBinding["script"]["m_PathID"].AsLong = 0;
+        AssetTypeValueField script = newBinding["script"];
+        script["m_FileID"].AsInt = 0;
+        script["m_PathID"].AsLong = 0;
         newBinding["typeID"].AsInt = (int)AssetClassID.Transform;
         newBinding["customType"].AsByte = (byte)(CurveType == TransformCurveType.Rotation ? 4 : 0);
         newBinding["isPPtrCurve"].AsBool = false;

@@ -1,3 +1,6 @@
+using AssetsTools.NET;
+using AssetsTools.NET.Extra;
+
 namespace HelloWorld.Clip;
 
 public static class Crc32Cache
@@ -134,4 +137,39 @@ public static class Crc32Cache
         { 524496099U, "ismodel" },
         { 3334432796U, "parenttransform" }
     };
+    
+    public static readonly Dictionary<uint, string> GameObjectPaths = new() { { 0, string.Empty } };
+    
+    public static void AddGameObjectPathsToCacheRecursive(
+        AssetsManager manager,
+        AssetsFileInstance resourcesFileInstance,
+        AssetTypeValueField parentGameObject,
+        string parentPath)
+    {
+        AssetPPtr pPtrTransform = AssetPPtr.FromField(parentGameObject["m_Component"]["Array"][0]["component"]);
+        AssetFileInfo transformFile = resourcesFileInstance.file.GetAssetInfo(pPtrTransform.PathId);
+        AssetTypeValueField transform = manager.GetBaseField(resourcesFileInstance, transformFile);
+        foreach (AssetTypeValueField child in transform["m_Children"]["Array"])
+        {
+            AssetPPtr pPtrChildTransform = AssetPPtr.FromField(child);
+            if (pPtrChildTransform.IsNull())
+                continue;
+            AssetFileInfo childTransformFile = resourcesFileInstance.file.GetAssetInfo(pPtrChildTransform.PathId);
+            AssetTypeValueField childTransform = manager.GetBaseField(resourcesFileInstance, childTransformFile);
+        
+            AssetPPtr pPtrChildGameObject = AssetPPtr.FromField(childTransform["m_GameObject"]);
+            if (pPtrChildGameObject.IsNull())
+                continue;
+            AssetFileInfo childGameObjectFile = resourcesFileInstance.file.GetAssetInfo(pPtrChildGameObject.PathId);
+            AssetTypeValueField childGameObject = manager.GetBaseField(resourcesFileInstance, childGameObjectFile);
+        
+            string childName = childGameObject["m_Name"].AsString;
+            string path = string.IsNullOrEmpty(parentPath)
+                ? childName
+                : $"{parentPath}/{childName}";
+            uint pathHash = Crc32Algorithm.HashUtf8(path);
+            GameObjectPaths[pathHash] = path;
+            AddGameObjectPathsToCacheRecursive(manager, resourcesFileInstance, childGameObject, path);
+        }
+    }
 }
