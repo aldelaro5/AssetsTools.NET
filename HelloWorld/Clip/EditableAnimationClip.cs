@@ -1,3 +1,5 @@
+using HelloWorld.Clip.AnimationCurve;
+
 namespace HelloWorld.Clip;
 
 public class EditableAnimationClip
