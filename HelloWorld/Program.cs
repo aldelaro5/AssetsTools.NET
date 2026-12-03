@@ -33,6 +33,11 @@ AssetTypeValueField resourceManagerBaseField = manager.GetBaseField(globalManage
 AssetTypeValueField resourcesContainers = resourceManagerBaseField["m_Container.Array"];
 List<AssetFileInfo> controllers = resourcesFile.GetAssetsOfType(AssetClassID.AnimatorController);
 List<AssetFileInfo> clips = resourcesFile.GetAssetsOfType(AssetClassID.AnimationClip);
+Dictionary<long, string> resourcesPathByPathId = resourcesContainers.Children
+    .Where(x => x[1]["m_FileID"].AsInt == 4)
+    .ToDictionary(
+    x => x[1]["m_PathID"].AsLong,
+    x => x[0].AsString);
 
 AssetsFile newFile = new()
 {
@@ -73,7 +78,7 @@ AssetTypeValueField controllerPrototype = beeControllerBaseField.Clone();
 AssetTypeValueField blendTreeConstantClonedPrototype = MakeBlendTreeConstantPrototype(controllerPrototype);
 MakeControllerPrototype(controllerPrototype);
 
-foreach (AssetTypeValueField data in resourcesContainers.Children)
+foreach (AssetFileInfo controller in controllers)
 {
     // string name = data[0].AsString;
     // if (!name.StartsWith("animationcontrollers"))
@@ -82,11 +87,6 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
     //     continue;
     // if (name.Contains("/_misc"))
     //     continue;
-    long pathId = data[1]["m_PathID"].AsLong;
-
-    AssetFileInfo? controller = controllers.SingleOrDefault(x => x.PathId == pathId);
-    if (controller is null)
-        continue;
     
     AssetTypeValueField controllerBaseField = manager.GetBaseField(resourcesFileInstance, controller);
     EditableAnimatorController newEditableController = EditableAnimatorController.ReadFromSerialized(controllerBaseField);
@@ -97,7 +97,7 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
     
     AssetFileInfo newFileInfo = AssetFileInfo.Create(
         newFile,
-        pathId,
+        controller.PathId,
         (int)AssetClassID.AnimatorController,
         classDatabaseFile);
     newFileInfo.SetNewData(newController);
@@ -121,22 +121,17 @@ AssetTypeValueField beeIdleClipBaseField = manager.GetBaseField(resourcesFileIns
 AssetTypeValueField clipPrototype = beeIdleClipBaseField.Clone();
 MakeClipPrototype(clipPrototype);
 
-foreach (AssetTypeValueField data in resourcesContainers.Children)
+foreach (AssetFileInfo clip in clips)
 {
-    string name = data[0].AsString;
+    string name = resourcesPathByPathId[clip.PathId];
     // if (!name.StartsWith("animationcontrollers"))
     //     continue;
     // if (name.Contains("/_insides"))
     //     continue;
     // if (name.Contains("/_misc"))
     //     continue;
-    long pathId = data[1]["m_PathID"].AsLong;
     // if (pathId != 7184)
     //     continue;
-
-    AssetFileInfo? clip = clips.SingleOrDefault(x => x.PathId == pathId);
-    if (clip is null)
-        continue;
     
     AssetTypeValueField clipBaseField = manager.GetBaseField(resourcesFileInstance, clip);
     EditableAnimationClip newEditableClip = AnimationClipDeserializer.ReadFromSerialized(
@@ -162,7 +157,7 @@ foreach (AssetTypeValueField data in resourcesContainers.Children)
     
     AssetFileInfo newFileInfo = AssetFileInfo.Create(
         newFile,
-        pathId,
+        clip.PathId,
         (int)AssetClassID.AnimationClip,
         classDatabaseFile);
     newFileInfo.SetNewData(newClip);
