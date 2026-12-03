@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using AssetsTools.NET;
@@ -142,11 +143,10 @@ public static class AnimationClipDeserializer
                             CalculateSlopes(time, nextFrame.Time, curve, nextCurve);
                         }
                         EditableAnimationKeyframeFloat newKeyFrame = new(
-                            frame.Time,
                             curve.InSlope,
                             curve.OutSlope,
                             curveKey.Value);
-                        fieldBoundCurve.KeyFrames.Add(newKeyFrame);
+                        fieldBoundCurve.KeyFrames[(int)Math.Round(frame.Time * 60f)] = newKeyFrame;
                         break;
                     }
                     case EditableAnimationTransformCurve transformCurve:
@@ -180,19 +180,16 @@ public static class AnimationClipDeserializer
                         j += 2;
 
                         EditableAnimationKeyframeVector keyFrame = new(
-                            time,
                             new(inSlopes[0], inSlopes[1], inSlopes[2]),
                             new(outSlopes[0], outSlopes[1], outSlopes[2]),
                             new(values[0], values[1], values[2]));
-                        transformCurve.KeyFrames.Add(keyFrame);
+                        transformCurve.KeyFrames[(int)Math.Round(frame.Time * 60f)] = keyFrame;
                         break;
                     }
                     case EditableAnimationSpriteCurve spriteCurve:
                     {
-                        EditableAnimationKeyframePPtr keyframePPtr = new(
-                            frame.Time,
-                            pPtrMapping[(int)curveKey.Value]);
-                        spriteCurve.KeyFrames.Add(keyframePPtr);
+                        EditableAnimationKeyframePPtr keyframePPtr = new(pPtrMapping[(int)curveKey.Value]);
+                        spriteCurve.KeyFrames[(int)Math.Round(frame.Time * 60f)] = keyframePPtr;
                         break;
                     }
                 }
@@ -276,30 +273,26 @@ public static class AnimationClipDeserializer
                     {
                         float value = constants[i];
                         EditableAnimationKeyframeFloat newKeyFrame = new(
-                            frameTime,
                             0,
                             0,
                             value);
-                        fieldBoundCurve.KeyFrames.Add(newKeyFrame);
+                        fieldBoundCurve.KeyFrames.Add((int)Math.Round(frameTime * 60f), newKeyFrame);
                         break;
                     }
                     case EditableAnimationSpriteCurve spriteCurve:
                     {
                         float value = constants[i];
-                        EditableAnimationKeyframePPtr keyframePPtr = new(
-                            frameTime,
-                            pPtrMapping[(int)value]);
-                        spriteCurve.KeyFrames.Add(keyframePPtr);
+                        EditableAnimationKeyframePPtr keyframePPtr = new(pPtrMapping[(int)value]);
+                        spriteCurve.KeyFrames.Add((int)Math.Round(frameTime * 60f), keyframePPtr);
                         break;
                     }
                     case EditableAnimationTransformCurve transformCurve:
                     {
                         EditableAnimationKeyframeVector keyFrame = new(
-                            frameTime,
                             Vector3.Zero,
                             Vector3.Zero,
                             new(constants[i + 0], constants[i + 1], constants[i + 2]));
-                        transformCurve.KeyFrames.Add(keyFrame);
+                        transformCurve.KeyFrames.Add((int)Math.Round(frameTime * 60f), keyFrame);
                         break;
                     }
                 }

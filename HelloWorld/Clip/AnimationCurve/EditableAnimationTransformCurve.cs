@@ -14,14 +14,17 @@ public enum TransformCurveType
 public class EditableAnimationTransformCurve : EditableAnimationCurve
 {
     public TransformCurveType CurveType { get; set; }
+    public SortedList<int, EditableAnimationKeyframeVector> KeyFrames { get; } = [];
+    public EditableAnimationTransformCurve(string gameObjectPath, TransformCurveType curveType)
+        : base(gameObjectPath)
+    {
+        CurveType = curveType;
+    }
 
-    internal override IReadOnlyList<float> GetKeyFrameTimes() => KeyFrames
-        .Select(x => x.TimeInSeconds)
-        .ToList()
-        .AsReadOnly();
+    internal override IList<int> GetKeyFrameTimes() => KeyFrames.Keys;
 
-    internal override Lazy<bool> IsConstantCurve => new(() => KeyFrames.All(x =>
-        x.Value == KeyFrames[0].Value &&
+    internal override Lazy<bool> IsConstantCurve => new(() => KeyFrames.Values.All(x =>
+        x.Value == KeyFrames.Values[0].Value &&
         x.InSlope == Vector3.Zero &&
         x.OutSlope.X is 0 or float.PositiveInfinity &&
         x.OutSlope.Y is 0 or float.PositiveInfinity &&
@@ -32,14 +35,14 @@ public class EditableAnimationTransformCurve : EditableAnimationCurve
         for (int j = 0; j < 3; j++)
         {
             AssetTypeValueField newConstant = ValueBuilder.DefaultValueFieldFromArrayTemplate(constantsArray);
-            newConstant.AsFloat = KeyFrames[0].Value[j];
+            newConstant.AsFloat = KeyFrames.Values[0].Value[j];
             constantsArray.Children.Add(newConstant);
         }
     }
 
     internal override void FillValueDeltas(AssetTypeValueField valueDeltasArray)
     {
-        List<EditableAnimationKeyframeVector> orderedFrames = KeyFrames.OrderBy(x => x.TimeInSeconds).ToList();
+        IList<EditableAnimationKeyframeVector> orderedFrames = KeyFrames.Values;
         for (int j = 0; j < 3; j++)
         {
             AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltasArray);
@@ -61,22 +64,16 @@ public class EditableAnimationTransformCurve : EditableAnimationCurve
         Dictionary<float, List<StreamedCurveKey>> streamedFrames,
         List<AssetPPtr> pPtrMapping)
     {
-        foreach (EditableAnimationKeyframeVector keyframeVector in KeyFrames.OrderBy(x => x.TimeInSeconds))
+        foreach (KeyValuePair<int, EditableAnimationKeyframeVector> keyframeVector in KeyFrames)
         {
-            if (!streamedFrames.TryGetValue(keyframeVector.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
+            float timeInSeconds = keyframeVector.Key / 60f;
+            if (!streamedFrames.TryGetValue(timeInSeconds, out List<StreamedCurveKey>? keyFrames))
             {
-                streamedFrames[keyframeVector.TimeInSeconds] = [];
-                keyFrames = streamedFrames[keyframeVector.TimeInSeconds];
+                streamedFrames[timeInSeconds] = [];
+                keyFrames = streamedFrames[timeInSeconds];
             }
-            keyframeVector.AddDataToStreamedFrames(baseBindingIndex, keyFrames, pPtrMapping);
+            keyframeVector.Value.AddDataToStreamedFrames(baseBindingIndex, keyFrames);
         }
-    }
-
-    public List<EditableAnimationKeyframeVector> KeyFrames { get; } = [];
-    public EditableAnimationTransformCurve(string gameObjectPath, TransformCurveType curveType)
-        : base(gameObjectPath)
-    {
-        CurveType = curveType;
     }
 
     internal override void SerializeBindingToUnity(AssetTypeValueField newBinding)

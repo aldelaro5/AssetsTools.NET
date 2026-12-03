@@ -16,28 +16,35 @@ public class EditableAnimationFieldBoundCurve : EditableAnimationCurve
 {
     public string FieldName { get; set; }
     public FieldCurveBindingType CurveType { get; set; }
-    internal override IReadOnlyList<float> GetKeyFrameTimes() => KeyFrames
-        .Select(x => x.TimeInSeconds)
-        .ToList()
-        .AsReadOnly();
+    public SortedList<int, EditableAnimationKeyframeFloat> KeyFrames { get; } = [];
 
-    internal override Lazy<bool> IsConstantCurve => new(() => KeyFrames.All(x =>
-        x.Value == KeyFrames[0].Value &&
+    public EditableAnimationFieldBoundCurve(
+        string gameObjectPath,
+        string fieldName,
+        FieldCurveBindingType curveType) : base(gameObjectPath)
+    {
+        FieldName = fieldName;
+        CurveType = curveType;
+    }
+
+    internal override IList<int> GetKeyFrameTimes() => KeyFrames.Keys;
+
+    internal override Lazy<bool> IsConstantCurve => new(() => KeyFrames.Values.All(x =>
+        x.Value == KeyFrames.Values[0].Value &&
         x is { InSlope: 0, OutSlope: 0 or float.PositiveInfinity }));
 
     internal override void FillConstants(AssetTypeValueField constantsArray, List<AssetPPtr> pPtrMapping)
     {
         AssetTypeValueField newConstant = ValueBuilder.DefaultValueFieldFromArrayTemplate(constantsArray);
-        newConstant.AsFloat = KeyFrames[0].Value;
+        newConstant.AsFloat = KeyFrames.Values[0].Value;
         constantsArray.Children.Add(newConstant);
     }
 
     internal override void FillValueDeltas(AssetTypeValueField valueDeltasArray)
     {
         AssetTypeValueField newValueDelta = ValueBuilder.DefaultValueFieldFromArrayTemplate(valueDeltasArray);
-        List<EditableAnimationKeyframeFloat> orderedFrames = KeyFrames.OrderBy(x => x.TimeInSeconds).ToList();
-        float start = orderedFrames[0].Value;
-        float stop = orderedFrames[^1].Value;
+        float start = KeyFrames.Values[0].Value;
+        float stop = KeyFrames.Values[^1].Value;
         bool isConstant = IsConstantCurve.Value;
         newValueDelta["m_Start"].AsFloat = isConstant
             ? start
@@ -53,25 +60,16 @@ public class EditableAnimationFieldBoundCurve : EditableAnimationCurve
         Dictionary<float, List<StreamedCurveKey>> streamedFrames,
         List<AssetPPtr> pPtrMapping)
     {
-        foreach (EditableAnimationKeyframeFloat keyframeFloat in KeyFrames.OrderBy(x => x.TimeInSeconds))
+        foreach (KeyValuePair<int, EditableAnimationKeyframeFloat> keyframeFloat in KeyFrames)
         {
-            if (!streamedFrames.TryGetValue(keyframeFloat.TimeInSeconds, out List<StreamedCurveKey>? keyFrames))
+            float timeInSeconds = keyframeFloat.Key / 60f;
+            if (!streamedFrames.TryGetValue(timeInSeconds, out List<StreamedCurveKey>? keyFrames))
             {
-                streamedFrames[keyframeFloat.TimeInSeconds] = [];
-                keyFrames = streamedFrames[keyframeFloat.TimeInSeconds];
+                streamedFrames[timeInSeconds] = [];
+                keyFrames = streamedFrames[timeInSeconds];
             }
-            keyframeFloat.AddDataToStreamedFrames(baseBindingIndex, keyFrames, pPtrMapping);
+            keyframeFloat.Value.AddDataToStreamedFrames(baseBindingIndex, keyFrames);
         }
-    }
-
-    public List<EditableAnimationKeyframeFloat> KeyFrames { get; } = [];
-    public EditableAnimationFieldBoundCurve(
-        string gameObjectPath,
-        string fieldName,
-        FieldCurveBindingType curveType) : base(gameObjectPath)
-    {
-        FieldName = fieldName;
-        CurveType = curveType;
     }
 
     internal override void SerializeBindingToUnity(AssetTypeValueField newBinding)
