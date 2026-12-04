@@ -32,11 +32,11 @@ AssetTypeValueField resourceManagerBaseField = manager.GetBaseField(globalManage
 AssetTypeValueField resourcesContainers = resourceManagerBaseField["m_Container.Array"];
 List<AssetFileInfo> controllers = resourcesFile.GetAssetsOfType(AssetClassID.AnimatorController);
 List<AssetFileInfo> clips = resourcesFile.GetAssetsOfType(AssetClassID.AnimationClip);
-Dictionary<long, string> resourcesPathByPathId = resourcesContainers.Children
-    .Where(x => x[1]["m_FileID"].AsInt == 4)
-    .ToDictionary(
-    x => x[1]["m_PathID"].AsLong,
-    x => x[0].AsString);
+// Dictionary<long, string> resourcesPathByPathId = resourcesContainers.Children
+//     .Where(x => x[1]["m_FileID"].AsInt == 4)
+//     .ToDictionary(
+//     x => x[1]["m_PathID"].AsLong,
+//     x => x[0].AsString);
 
 foreach (AssetFileInfo animatorFile in resourcesFile.GetAssetsOfType(AssetClassID.Animator))
 {
@@ -49,38 +49,38 @@ foreach (AssetFileInfo animatorFile in resourcesFile.GetAssetsOfType(AssetClassI
     Crc32Cache.AddGameObjectPathsToCacheRecursive(manager, resourcesFileInstance, gameObject, "");
 }
 
-List<EditableAnimationClip> editableClips = [];
-foreach (AssetFileInfo clip in clips)
-{
-    // string name = resourcesPathByPathId[clip.PathId];
-    // if (!name.StartsWith("animationcontrollers"))
-    //     continue;
-    // if (name.Contains("/_insides"))
-    //     continue;
-    // if (name.Contains("/_misc"))
-    //     continue;
-    // if (pathId != 7184)
-    //     continue;
-    
-    AssetTypeValueField clipBaseField = manager.GetBaseField(resourcesFileInstance, clip);
-    EditableAnimationClip newEditableClip = AnimationClipDeserializer.ReadFromSerialized(
-        clip.PathId,
-        clipBaseField,
-        manager,
-        globalManagerAssetsFileInstance);
-    // string json = JsonSerializer.Serialize(newEditableClip, new JsonSerializerOptions
-    // {
-    //     WriteIndented = true,
-    //     InferClosedTypePolymorphism = true,
-    //     NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-    //     IncludeFields = true,
-    //     Converters = { new JsonStringEnumConverter() }
-    // });
-    // string outputPath = Path.Combine(Directory.GetCurrentDirectory(), $"{name}.json");
-    // Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-    // File.WriteAllText(outputPath, json);
-    editableClips.Add(newEditableClip);
-}
+// List<EditableAnimationClip> editableClips = [];
+// foreach (AssetFileInfo clip in clips)
+// {
+//     // string name = resourcesPathByPathId[clip.PathId];
+//     // if (!name.StartsWith("animationcontrollers"))
+//     //     continue;
+//     // if (name.Contains("/_insides"))
+//     //     continue;
+//     // if (name.Contains("/_misc"))
+//     //     continue;
+//     // if (pathId != 7184)
+//     //     continue;
+//     
+//     AssetTypeValueField clipBaseField = manager.GetBaseField(resourcesFileInstance, clip);
+//     EditableAnimationClip newEditableClip = AnimationClipDeserializer.ReadFromSerialized(
+//         clip.PathId,
+//         clipBaseField,
+//         manager,
+//         globalManagerAssetsFileInstance);
+//     // string json = JsonSerializer.Serialize(newEditableClip, new JsonSerializerOptions
+//     // {
+//     //     WriteIndented = true,
+//     //     InferClosedTypePolymorphism = true,
+//     //     NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+//     //     IncludeFields = true,
+//     //     Converters = { new JsonStringEnumConverter() }
+//     // });
+//     // string outputPath = Path.Combine(Directory.GetCurrentDirectory(), $"{name}.json");
+//     // Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+//     // File.WriteAllText(outputPath, json);
+//     editableClips.Add(newEditableClip);
+// }
 
 List<EditableAnimatorController> editableControllers = [];
 foreach (AssetFileInfo controller in controllers)
@@ -96,7 +96,10 @@ foreach (AssetFileInfo controller in controllers)
     AssetTypeValueField controllerBaseField = manager.GetBaseField(resourcesFileInstance, controller);
     EditableAnimatorController newEditableController = EditableAnimatorController.ReadFromSerialized(
         controller.PathId,
-        controllerBaseField);
+        controllerBaseField,
+        manager,
+        resourcesFileInstance,
+        globalManagerAssetsFileInstance);
     editableControllers.Add(newEditableController);
 }
 
@@ -138,42 +141,42 @@ AssetTypeValueField beeIdleClipBaseField = manager.GetBaseField(resourcesFileIns
 AssetTypeValueField clipPrototype = beeIdleClipBaseField.Clone();
 AnimationClipSerializer.MakeClipPrototype(clipPrototype);
 
-foreach (EditableAnimationClip editableClip in editableClips)
-{
-    // string name = resourcesPathByPathId[clip.PathId];
-    // if (!name.StartsWith("animationcontrollers"))
-    //     continue;
-    // if (name.Contains("/_insides"))
-    //     continue;
-    // if (name.Contains("/_misc"))
-    //     continue;
-    // if (pathId != 7184)
-    //     continue;
-    
-    // string json = JsonSerializer.Serialize(newEditableClip, new JsonSerializerOptions
-    // {
-    //     WriteIndented = true,
-    //     InferClosedTypePolymorphism = true,
-    //     NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-    //     IncludeFields = true,
-    //     Converters = { new JsonStringEnumConverter() }
-    // });
-    // string outputPath = Path.Combine(Directory.GetCurrentDirectory(), $"{name}.json");
-    // Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-    // File.WriteAllText(outputPath, json);
-
-    AssetTypeValueField newClip = clipPrototype.Clone();
-    AnimationClipSerializer.SerializeToUnity(editableClip, newClip, globalManagerAssetsFileInstance);
-    // WireAnimationClipPPtr(newClip, clipBaseField);
-    
-    AssetFileInfo newFileInfo = AssetFileInfo.Create(
-        newFile,
-        editableClip.OriginalPathId,
-        (int)AssetClassID.AnimationClip,
-        classDatabaseFile);
-    newFileInfo.SetNewData(newClip);
-    newFile.AssetInfos.Add(newFileInfo);
-}
+// foreach (EditableAnimationClip editableClip in editableClips)
+// {
+//     // string name = resourcesPathByPathId[clip.PathId];
+//     // if (!name.StartsWith("animationcontrollers"))
+//     //     continue;
+//     // if (name.Contains("/_insides"))
+//     //     continue;
+//     // if (name.Contains("/_misc"))
+//     //     continue;
+//     // if (pathId != 7184)
+//     //     continue;
+//     
+//     // string json = JsonSerializer.Serialize(newEditableClip, new JsonSerializerOptions
+//     // {
+//     //     WriteIndented = true,
+//     //     InferClosedTypePolymorphism = true,
+//     //     NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+//     //     IncludeFields = true,
+//     //     Converters = { new JsonStringEnumConverter() }
+//     // });
+//     // string outputPath = Path.Combine(Directory.GetCurrentDirectory(), $"{name}.json");
+//     // Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+//     // File.WriteAllText(outputPath, json);
+//
+//     AssetTypeValueField newClip = clipPrototype.Clone();
+//     AnimationClipSerializer.SerializeToUnity(editableClip, newClip, globalManagerAssetsFileInstance);
+//     // WireAnimationClipPPtr(newClip, clipBaseField);
+//     
+//     AssetFileInfo newFileInfo = AssetFileInfo.Create(
+//         newFile,
+//         editableClip.OriginalPathId,
+//         (int)AssetClassID.AnimationClip,
+//         classDatabaseFile);
+//     newFileInfo.SetNewData(newClip);
+//     newFile.AssetInfos.Add(newFileInfo);
+// }
 
 AssetFileInfo beeController = controllers.Single(x => x.PathId == 8008);
 AssetTypeValueField beeControllerBaseField = manager.GetBaseField(resourcesFileInstance, beeController);
@@ -192,7 +195,13 @@ foreach (EditableAnimatorController editableController in editableControllers)
     //     continue;
     
     AssetTypeValueField newController = controllerPrototype.Clone();
-    editableController.SerializeToUnity(newController, blendTreeConstantClonedPrototype);
+    editableController.SerializeToUnity(
+        newController,
+        blendTreeConstantClonedPrototype,
+        clipPrototype,
+        newFile,
+        classDatabaseFile,
+        globalManagerAssetsFileInstance);
     // EditableAnimatorController.WireAnimationClipPPtr(newController, controllerBaseField);
     
     AssetFileInfo newFileInfo = AssetFileInfo.Create(

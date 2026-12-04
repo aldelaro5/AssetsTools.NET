@@ -1,10 +1,11 @@
+using AssetsTools.NET;
 using HelloWorld.Clip.AnimationCurve;
 
 namespace HelloWorld.Clip;
 
 public class EditableAnimationClip
 {
-    internal long OriginalPathId { get; set; }
+    internal AssetPPtr OriginalPptr { get; set; }
     public string Name { get; }
     public EditableAnimationClip(string name) => Name = name;
 

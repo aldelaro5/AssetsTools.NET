@@ -1,14 +1,15 @@
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
+using HelloWorld.Clip;
 
 namespace HelloWorld.Controller;
 
 public class EditableAnimatorState
 {
     public string NamedId { get; }
-    public AnimationClip? Clip { get; set; }
+    public EditableAnimationClip? Clip { get; set; }
 
-    public EditableAnimatorState(string namedId, AnimationClip? editableAnimationClip)
+    public EditableAnimatorState(string namedId, EditableAnimationClip? editableAnimationClip)
     {
         NamedId = namedId;
         Clip = editableAnimationClip;
@@ -19,7 +20,8 @@ public class EditableAnimatorState
 
     internal static EditableAnimatorState ReadFromSerialized(
         AssetTypeValueField state,
-        Dictionary<uint, string> tosEntries)
+        Dictionary<uint, string> tosEntries,
+        List<EditableAnimationClip> clipsInController)
     {
         AssetTypeValueField stateData = state["data"];
         string stateName = tosEntries[stateData["m_NameID"].AsUInt];
@@ -28,7 +30,7 @@ public class EditableAnimatorState
         uint? clipId = hasClip
             ? blendTreeArray[0]["data"]["m_NodeArray"]["Array"][0]["data"]["m_ClipID"].AsUInt
             : null;
-        EditableAnimatorState editableState = new(stateName, hasClip ? new(clipId!.Value) : null)
+        EditableAnimatorState editableState = new(stateName, hasClip ? clipsInController[(int)clipId!.Value] : null)
         {
             WriteDefaultValuesToNonAnimatedProperties = stateData["m_WriteDefaultValues"].AsBool,
         };
@@ -39,7 +41,12 @@ public class EditableAnimatorState
         AssetTypeValueField stateData,
         Dictionary<EditableAnimatorState, int> statesToIndex,
         AssetTypeValueField blendTreeConstantPrototype,
-        AssetTypeValueField tos)
+        AssetTypeValueField tos,
+        List<EditableAnimationClip> orderedClips,
+        AssetTypeValueField clipPrototype,
+        AssetsFile newFile,
+        ClassDatabaseFile classDatabaseFile,
+        AssetsFileInstance globalManagerAssetsFileInstance)
     {
         uint crc32Name = Crc32Algorithm.HashUtf8(NamedId);
         string statePath = $"Base Layer.{NamedId}";
@@ -62,10 +69,23 @@ public class EditableAnimatorState
 
         if (Clip is not null)
         {
+            AssetTypeValueField newClip = clipPrototype.Clone();
+            AnimationClipSerializer.SerializeToUnity(Clip, newClip, globalManagerAssetsFileInstance);
+    
+            AssetFileInfo newFileInfo = AssetFileInfo.Create(
+                newFile,
+                Clip.OriginalPptr.PathId,
+                (int)AssetClassID.AnimationClip,
+                classDatabaseFile);
+            newFileInfo.SetNewData(newClip);
+            newFile.AssetInfos.Add(newFileInfo);
+            
             AssetTypeValueField blendTreeConstantArray = stateData["m_BlendTreeConstantArray"]["Array"];
             AssetTypeValueField blendTreeConstantClone = blendTreeConstantPrototype.Clone();
-            blendTreeConstantClone["data"]["m_NodeArray"]["Array"][0]["data"]["m_ClipID"].AsUInt = Clip.Id;
+            blendTreeConstantClone["data"]["m_NodeArray"]["Array"][0]["data"]["m_ClipID"].AsUInt = (uint)orderedClips.Count;
             blendTreeConstantArray.Children.Add(blendTreeConstantClone);
+            
+            orderedClips.Add(Clip);
         }
 
         AssetTypeValueField transitions = stateData["m_TransitionConstantArray"]["Array"];
