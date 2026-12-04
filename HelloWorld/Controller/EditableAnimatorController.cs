@@ -1,5 +1,6 @@
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
+using HelloWorld.Clip;
 
 namespace HelloWorld.Controller;
 
@@ -47,7 +48,10 @@ public class EditableAnimatorController
 
     internal static EditableAnimatorController ReadFromSerialized(
         long controllerPathId,
-        AssetTypeValueField controllerBaseField)
+        AssetTypeValueField controllerBaseField,
+        AssetsManager manager,
+        AssetsFileInstance resourcesFileInstance,
+        AssetsFileInstance globalManagerAssetsFileInstance)
     {
         string name = controllerBaseField["m_Name"].AsString;
         EditableAnimatorController editableController = new(name);
@@ -73,12 +77,27 @@ public class EditableAnimatorController
             parametersByCrc32.Add(crc32ParameterName, editableParameter);
         }
 
+        List<EditableAnimationClip> clipsInController = [];
+        foreach (AssetTypeValueField clipInController in controllerBaseField["m_AnimationClips"]["Array"])
+        {
+            AssetPPtr clipPptr = AssetPPtr.FromField(clipInController);
+            AssetFileInfo clipAsset = resourcesFileInstance.file.GetAssetInfo(clipPptr.PathId);
+            
+            AssetTypeValueField clipBaseField = manager.GetBaseField(resourcesFileInstance, clipAsset);
+            EditableAnimationClip newEditableClip = AnimationClipDeserializer.ReadFromSerialized(
+                clipPptr,
+                clipBaseField,
+                manager,
+                globalManagerAssetsFileInstance);
+            clipsInController.Add(newEditableClip);
+        }
+
         Dictionary<int, EditableAnimatorState> statesByIndexes = [];
         AssetTypeValueField states = controller["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"];
         for (int i = 0; i < states.Children.Count; i++)
         {
             AssetTypeValueField state = states.Children[i];
-            EditableAnimatorState editableState = EditableAnimatorState.ReadFromSerialized(state, tosEntries);
+            EditableAnimatorState editableState = EditableAnimatorState.ReadFromSerialized(state, tosEntries, clipsInController);
             editableController.AnimationStates.Add(editableState);
             statesByIndexes.Add(i, editableState);
         }
@@ -97,7 +116,13 @@ public class EditableAnimatorController
         return editableController;
     }
     
-    internal void SerializeToUnity(AssetTypeValueField controllerPrototype, AssetTypeValueField blendTreeConstantPrototype)
+    internal void SerializeToUnity(
+        AssetTypeValueField controllerPrototype,
+        AssetTypeValueField blendTreeConstantPrototype,
+        AssetTypeValueField clipPrototype,
+        AssetsFile newFile,
+        ClassDatabaseFile classDatabaseFile,
+        AssetsFileInstance globalManagerAssetsFileInstance)
     {
         controllerPrototype["m_Name"].AsString = NamedId;
         controllerPrototype["m_ControllerSize"].AsUInt = 
@@ -129,11 +154,30 @@ public class EditableAnimatorController
         Dictionary<EditableAnimatorState, int> statesToIndex = AnimationStates
             .Select((x, i) => new { x, i })
             .ToDictionary(x => x.x, x => x.i);
+        List<EditableAnimationClip> orderedClips = [];
         foreach (EditableAnimatorState state in AnimationStates)
         {
             AssetTypeValueField stateData = ValueBuilder.DefaultValueFieldFromArrayTemplate(states);
-            state.SerializeStateToUnity(stateData["data"], statesToIndex, blendTreeConstantPrototype, tos);
+            state.SerializeStateToUnity(
+                stateData["data"],
+                statesToIndex,
+                blendTreeConstantPrototype,
+                tos,
+                orderedClips,
+                clipPrototype,
+                newFile,
+                classDatabaseFile,
+                globalManagerAssetsFileInstance);
             states.Children.Add(stateData);
+        }
+        
+        AssetTypeValueField animationClips = controllerPrototype["m_AnimationClips"]["Array"];
+        foreach (EditableAnimationClip animationClip in orderedClips)
+        {
+            AssetTypeValueField newClip = ValueBuilder.DefaultValueFieldFromArrayTemplate(animationClips);
+            newClip["m_FileID"].AsInt = animationClip.OriginalPptr.FileId;
+            newClip["m_PathID"].AsLong = animationClip.OriginalPptr.PathId;
+            animationClips.Children.Add(newClip);
         }
 
         tos.Children = tos.Children.OrderBy(x => x["first"].AsUInt).ToList();
