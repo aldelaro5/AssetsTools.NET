@@ -122,7 +122,7 @@ public class EditableAnimatorController
         AssetTypeValueField clipPrototype,
         AssetsFile newFile,
         ClassDatabaseFile classDatabaseFile,
-        AssetsFileInstance globalManagerAssetsFileInstance)
+        Dictionary<string, AssetPPtr> scriptNamesToPptrs)
     {
         controllerPrototype["m_Name"].AsString = NamedId;
         controllerPrototype["m_ControllerSize"].AsUInt = 
@@ -167,7 +167,7 @@ public class EditableAnimatorController
                 clipPrototype,
                 newFile,
                 classDatabaseFile,
-                globalManagerAssetsFileInstance);
+                scriptNamesToPptrs);
             states.Children.Add(stateData);
         }
         
