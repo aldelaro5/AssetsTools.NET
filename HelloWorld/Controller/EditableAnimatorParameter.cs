@@ -35,7 +35,7 @@ public closed class EditableAnimatorParameter
         AssetTypeValueField tos)
     {
         uint crc32Name = Crc32Algorithm.HashUtf8(Name);
-        EditableAnimatorController.AddTosEntry(tos, crc32Name, Name);
+        AnimatorControllerSerializer.AddTosEntry(tos, crc32Name, Name);
         parameterData["m_ID"].AsUInt = crc32Name;
         switch (this)
         {

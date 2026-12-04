@@ -50,8 +50,8 @@ public class EditableAnimatorState
         uint crc32Name = Crc32Algorithm.HashUtf8(NamedId);
         string statePath = $"Base Layer.{NamedId}";
         uint crc32Path = Crc32Algorithm.HashUtf8(statePath);
-        EditableAnimatorController.AddTosEntry(tos, crc32Name, NamedId);
-        EditableAnimatorController.AddTosEntry(tos, crc32Path, statePath);
+        AnimatorControllerSerializer.AddTosEntry(tos, crc32Name, NamedId);
+        AnimatorControllerSerializer.AddTosEntry(tos, crc32Path, statePath);
         stateData["m_NameID"].AsUInt = crc32Name;
         stateData["m_PathID"].AsUInt = crc32Path;
         stateData["m_FullPathID"].AsUInt = crc32Path;

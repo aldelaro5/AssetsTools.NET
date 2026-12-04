@@ -50,12 +50,12 @@ public class EditableAnimatorTransition
         string transitionPath = $"{statePath} -> Base Layer.{DestinationState.NamedId}";
         uint crc32TransitionPath = Crc32Algorithm.HashUtf8(transitionPath);
         transitionData["m_FullPathID"].AsUInt = crc32TransitionPath;
-        EditableAnimatorController.AddTosEntry(tos, crc32TransitionPath, transitionPath);
+        AnimatorControllerSerializer.AddTosEntry(tos, crc32TransitionPath, transitionPath);
 
         string transitionName = $"{state.NamedId} -> {DestinationState.NamedId}";
         uint crc32TransitionName = Crc32Algorithm.HashUtf8(transitionName);
         transitionData["m_ID"].AsUInt = crc32TransitionName;
-        EditableAnimatorController.AddTosEntry(tos, crc32TransitionName, transitionName);
+        AnimatorControllerSerializer.AddTosEntry(tos, crc32TransitionName, transitionName);
 
         transitionData["m_TransitionDuration"].AsFloat = TransitionDuration;
         transitionData["m_TransitionOffset"].AsFloat = TransitionOffset;
