@@ -8,24 +8,24 @@ namespace HelloWorld.Clip;
 
 internal class SerializedStreamedFrame
 {
-    public required float Time { get; set; }
-    public List<SerializedCurveKey> Curves { get; } = [];
+    internal required float Time { get; set; }
+    internal List<SerializedCurveKey> Curves { get; } = [];
 }
     
 internal class SerializedCurveKey
 {
-    public required uint BindingIndex { get; init; }
-    public required float CoefficientX { get; init; }
-    public required float CoefficientY { get; init; }
-    public required float CoefficientZ { get; init; }
-    public float InSlope { get; set; }
-    public float OutSlope { get; set; }
-    public required float Value { get; init; }
+    internal required uint BindingIndex { get; init; }
+    internal required float CoefficientX { get; init; }
+    internal required float CoefficientY { get; init; }
+    internal required float CoefficientZ { get; init; }
+    internal float InSlope { get; set; }
+    internal float OutSlope { get; set; }
+    internal required float Value { get; init; }
 }
 
-public static class AnimationClipDeserializer
+internal static class AnimationClipDeserializer
 {
-    public static EditableAnimationClip ReadFromSerialized(
+    internal static EditableAnimationClip ReadFromSerialized(
         AssetPPtr clipPptr,
         AssetTypeValueField clip,
         AssetsManager assetsManager,

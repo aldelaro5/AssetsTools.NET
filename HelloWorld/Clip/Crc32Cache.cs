@@ -3,9 +3,9 @@ using AssetsTools.NET.Extra;
 
 namespace HelloWorld.Clip;
 
-public static class Crc32Cache
+internal static class Crc32Cache
 {
-    public static readonly Dictionary<uint, string> GameObjectFieldsByCrc32 = new()
+    internal static readonly Dictionary<uint, string> GameObjectFieldsByCrc32 = new()
     {
         { 2086281974U, "m_IsActive" },
         { 1777185146U, "m_Layer" },
@@ -17,7 +17,7 @@ public static class Crc32Cache
         { 3991298846U, "m_TagString" }
     };
     
-    public static readonly Dictionary<uint, string> MeshColliderFieldsByCrc32 = new()
+    internal static readonly Dictionary<uint, string> MeshColliderFieldsByCrc32 = new()
     {
         { 2754517309U, "m_Convex" },
         { 3662699563U, "m_CookingOptions" },
@@ -33,7 +33,7 @@ public static class Crc32Cache
         { 3085251597U, "m_SmoothSphereCollisions" }
     };
     
-    public static readonly Dictionary<uint, string> SpriteRendererFieldsByCrc32 = new()
+    internal static readonly Dictionary<uint, string> SpriteRendererFieldsByCrc32 = new()
     {
         { 160825866U, "m_AdaptiveModeThreshold" },
         { 3096663392U, "m_AutoUVMaxAngle" },
@@ -98,7 +98,7 @@ public static class Crc32Cache
         { 1922945733U, "m_WasSpriteAssigned" }
     };
     
-    public static readonly Dictionary<uint, string> SpriteBounceFieldsByCrc32 = new()
+    internal static readonly Dictionary<uint, string> SpriteBounceFieldsByCrc32 = new()
     {
         { 3305885265U, "m_Enabled" },
         { 405101349U, "maxx" },
@@ -119,7 +119,7 @@ public static class Crc32Cache
         { 4030337283U, "requiresentity" }
     };
     
-    public static readonly Dictionary<uint, string> MidPosFieldsByCrc32 = new()
+    internal static readonly Dictionary<uint, string> MidPosFieldsByCrc32 = new()
     {
         { 3305885265U, "m_Enabled" },
         { 3004849243U, "start.x" },
@@ -138,9 +138,9 @@ public static class Crc32Cache
         { 3334432796U, "parenttransform" }
     };
     
-    public static readonly Dictionary<uint, string> GameObjectPaths = new() { { 0, string.Empty } };
+    internal static readonly Dictionary<uint, string> GameObjectPaths = new() { { 0, string.Empty } };
     
-    public static void Init(AssetsFileInstance resourcesFileInstance, AssetsManager manager)
+    internal static void Init(AssetsFileInstance resourcesFileInstance, AssetsManager manager)
     {
         foreach (AssetFileInfo animatorFile in resourcesFileInstance.file.GetAssetsOfType(AssetClassID.Animator))
         {

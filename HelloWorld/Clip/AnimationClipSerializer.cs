@@ -6,7 +6,7 @@ using HelloWorld.Clip.AnimationCurve;
 
 namespace HelloWorld.Clip;
 
-public class StreamedCurveKey
+internal class StreamedCurveKey
 {
     public required uint BindingIndex { get; init; }
     public required float InSlope { get; init; }
@@ -14,9 +14,9 @@ public class StreamedCurveKey
     public required float Value { get; init; }
 }
 
-public static class AnimationClipSerializer
+internal static class AnimationClipSerializer
 {
-    public static void MakeClipPrototype(AssetTypeValueField clipBaseField)
+    internal static void MakeClipPrototype(AssetTypeValueField clipBaseField)
     {
         clipBaseField["m_Name"].AsString = "";
         clipBaseField["m_MuscleClipSize"].AsUInt = 0;

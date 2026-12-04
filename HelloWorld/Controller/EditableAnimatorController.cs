@@ -4,7 +4,7 @@ public class EditableAnimatorController
 {
     internal long OriginalPathId { get; set; }
     public string NamedId { get; }
-    public EditableAnimatorController(string namedId) => NamedId = namedId;
+    internal EditableAnimatorController(string namedId) => NamedId = namedId;
 
     public List<EditableAnimatorState> AnimationStates { get; } = [];
     public List<EditableAnimatorParameter> Parameters { get; } = [];

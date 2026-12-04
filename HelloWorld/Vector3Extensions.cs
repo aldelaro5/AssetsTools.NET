@@ -2,11 +2,11 @@ using System.Numerics;
 
 namespace HelloWorld;
 
-public static class Vector3Extensions
+internal static class Vector3Extensions
 {
     extension(Vector3 vector3)
     {
-        public float this[int i]
+        internal float this[int i]
         {
             get
             {
