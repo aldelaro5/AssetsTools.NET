@@ -6,16 +6,16 @@ public union AnimationEventParameter(string, float, int);
 
 public class EditableAnimationEvent
 {
-    public float TimeInSeconds { get; set; }
+    public int FrameToTrigger { get; set; }
     public string MethodName { get; set; }
     public AnimationEventParameter? Parameter { get; set; }
 
     public EditableAnimationEvent(
-        float timeInSeconds,
+        int frameToTrigger,
         string methodName,
         AnimationEventParameter? parameter)
     {
-        TimeInSeconds = timeInSeconds;
+        FrameToTrigger = frameToTrigger;
         MethodName = methodName;
         Parameter = parameter;
     }
@@ -23,6 +23,7 @@ public class EditableAnimationEvent
     internal static EditableAnimationEvent ReadFromSerialized(AssetTypeValueField animationEvent)
     {
         float time = animationEvent["time"].AsFloat;
+        int frameTime = (int)Math.Round(time * 60f);
         string methodName = animationEvent["functionName"].AsString;
         string data = animationEvent["data"].AsString;
         float floatParameter = animationEvent["floatParameter"].AsFloat;
@@ -34,13 +35,13 @@ public class EditableAnimationEvent
             parameter = floatParameter;
         else if (intParameter != 0)
             parameter = intParameter;
-        EditableAnimationEvent newAnimationEvent = new(time, methodName, parameter);
+        EditableAnimationEvent newAnimationEvent = new(frameTime, methodName, parameter);
         return newAnimationEvent;
     }
 
     internal void SerializeToUnity(AssetTypeValueField animationEvent)
     {
-        animationEvent["time"].AsFloat = TimeInSeconds;
+        animationEvent["time"].AsFloat = FrameToTrigger / 60f;
         animationEvent["functionName"].AsString = MethodName;
         switch (Parameter)
         {
