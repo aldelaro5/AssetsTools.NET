@@ -54,7 +54,7 @@ foreach (AssetFileInfo controller in controllers)
     //     continue;
     
     AssetTypeValueField controllerBaseField = manager.GetBaseField(resourcesFileInstance, controller);
-    EditableAnimatorController newEditableController = EditableAnimatorController.ReadFromSerialized(
+    EditableAnimatorController newEditableController = AnimatorControllerDeserializer.ReadFromSerialized(
         controller.PathId,
         controllerBaseField,
         manager,
@@ -104,8 +104,8 @@ AnimationClipSerializer.MakeClipPrototype(clipPrototype);
 AssetFileInfo beeController = controllers.Single(x => x.PathId == 8008);
 AssetTypeValueField beeControllerBaseField = manager.GetBaseField(resourcesFileInstance, beeController);
 AssetTypeValueField controllerPrototype = beeControllerBaseField.Clone();
-AssetTypeValueField blendTreeConstantClonedPrototype = EditableAnimatorController.MakeBlendTreeConstantPrototype(controllerPrototype);
-EditableAnimatorController.MakeControllerPrototype(controllerPrototype);
+AssetTypeValueField blendTreeConstantClonedPrototype = AnimatorControllerSerializer.MakeBlendTreeConstantPrototype(controllerPrototype);
+AnimatorControllerSerializer.MakeControllerPrototype(controllerPrototype);
 
 foreach (EditableAnimatorController editableController in editableControllers)
 {
@@ -120,7 +120,8 @@ foreach (EditableAnimatorController editableController in editableControllers)
     //     continue;
     
     AssetTypeValueField newController = controllerPrototype.Clone();
-    editableController.SerializeToUnity(
+    AnimatorControllerSerializer.SerializeToUnity(
+        editableController,
         newController,
         blendTreeConstantClonedPrototype,
         clipPrototype,
