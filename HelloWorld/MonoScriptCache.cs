@@ -3,11 +3,11 @@ using AssetsTools.NET.Extra;
 
 namespace HelloWorld;
 
-public static class MonoScriptCache
+internal static class MonoScriptCache
 {
-    public static readonly Dictionary<string, long> scriptNamesToPathId = [];
+    internal static readonly Dictionary<string, long> scriptNamesToPathId = [];
 
-    public static void Init(AssetsFileInstance globalManagerAssetsFileInstance, AssetsManager manager)
+    internal static void Init(AssetsFileInstance globalManagerAssetsFileInstance, AssetsManager manager)
     {
         List<AssetFileInfo> scripts = globalManagerAssetsFileInstance.file.GetAssetsOfType(AssetClassID.MonoScript);
         foreach (AssetFileInfo scriptFile in scripts)

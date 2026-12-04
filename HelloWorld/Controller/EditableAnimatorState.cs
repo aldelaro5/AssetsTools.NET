@@ -9,7 +9,7 @@ public class EditableAnimatorState
     public string NamedId { get; }
     public EditableAnimationClip? Clip { get; set; }
 
-    public EditableAnimatorState(string namedId, EditableAnimationClip? editableAnimationClip)
+    internal EditableAnimatorState(string namedId, EditableAnimationClip? editableAnimationClip)
     {
         NamedId = namedId;
         Clip = editableAnimationClip;

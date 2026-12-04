@@ -4,7 +4,7 @@ using System.Text;
 
 namespace HelloWorld;
 
-public static class Crc32Algorithm
+internal static class Crc32Algorithm
 {
 	private static uint HashData(ReadOnlySpan<byte> data)
 	{
@@ -13,7 +13,7 @@ public static class Crc32Algorithm
 		return BinaryPrimitives.ReadUInt32LittleEndian(buffer);
 	}
 
-	public static uint HashUtf8(string data)
+	internal static uint HashUtf8(string data)
 	{
 		uint result = HashData(Encoding.UTF8.GetBytes(data));
 		return result;

@@ -4,14 +4,14 @@ using HelloWorld.Clip;
 
 namespace HelloWorld.Controller;
 
-public static class AnimatorControllerSerializer
+internal static class AnimatorControllerSerializer
 {
-    public static AssetTypeValueField MakeBlendTreeConstantPrototype(AssetTypeValueField controllerBaseField)
+    internal static AssetTypeValueField MakeBlendTreeConstantPrototype(AssetTypeValueField controllerBaseField)
     {
         return controllerBaseField["m_Controller"]["m_StateMachineArray"]["Array"][0]["data"]["m_StateConstantArray"]["Array"][0]["data"]["m_BlendTreeConstantArray"]["Array"][0].Clone();
     }
 
-    public static void MakeControllerPrototype(AssetTypeValueField controllerBaseField)
+    internal static void MakeControllerPrototype(AssetTypeValueField controllerBaseField)
     {
         controllerBaseField["m_Name"].AsString = "";
         controllerBaseField["m_TOS"]["Array"].Children.Clear();

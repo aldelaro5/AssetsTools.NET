@@ -4,7 +4,7 @@ using HelloWorld.Clip;
 
 namespace HelloWorld.Controller;
 
-public static class AnimatorControllerDeserializer
+internal static class AnimatorControllerDeserializer
 {
     internal static EditableAnimatorController ReadFromSerialized(
         long controllerPathId,

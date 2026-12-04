@@ -23,7 +23,7 @@ public closed class EditableAnimationCurve
             : Crc32Algorithm.HashUtf8(GameObjectPath);
     }
     
-    public static EditableAnimationCurve ReadCurveFromSerialized(
+    internal static EditableAnimationCurve ReadCurveFromSerialized(
         AssetsManager assetsManager,
         AssetsFileInstance globalManagerAssetsFileInstance,
         AssetTypeValueField curveBinding)
