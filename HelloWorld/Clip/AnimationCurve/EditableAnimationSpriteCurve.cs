@@ -48,11 +48,9 @@ public class EditableAnimationSpriteCurve : EditableAnimationCurve
         }
     }
 
-    internal override void SerializeBindingToUnity(
-        AssetTypeValueField newBinding,
-        Dictionary<string, AssetPPtr> scriptNamesToPPtrs)
+    internal override void SerializeBindingToUnity(AssetTypeValueField newBinding)
     {
-        base.SerializeBindingToUnity(newBinding, scriptNamesToPPtrs);
+        base.SerializeBindingToUnity(newBinding);
         newBinding["attribute"].AsUInt = 0;
         AssetTypeValueField script = newBinding["script"];
         script["m_FileID"].AsInt = 0;

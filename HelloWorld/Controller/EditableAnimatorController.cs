@@ -121,8 +121,7 @@ public class EditableAnimatorController
         AssetTypeValueField blendTreeConstantPrototype,
         AssetTypeValueField clipPrototype,
         AssetsFile newFile,
-        ClassDatabaseFile classDatabaseFile,
-        Dictionary<string, AssetPPtr> scriptNamesToPptrs)
+        ClassDatabaseFile classDatabaseFile)
     {
         controllerPrototype["m_Name"].AsString = NamedId;
         controllerPrototype["m_ControllerSize"].AsUInt = 
@@ -166,8 +165,7 @@ public class EditableAnimatorController
                 orderedClips,
                 clipPrototype,
                 newFile,
-                classDatabaseFile,
-                scriptNamesToPptrs);
+                classDatabaseFile);
             states.Children.Add(stateData);
         }
         
