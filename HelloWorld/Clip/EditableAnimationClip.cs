@@ -4,6 +4,7 @@ namespace HelloWorld.Clip;
 
 public class EditableAnimationClip
 {
+    internal long OriginalPathId { get; set; }
     public string Name { get; }
     public EditableAnimationClip(string name) => Name = name;
 
