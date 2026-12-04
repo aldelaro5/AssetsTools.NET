@@ -5,6 +5,7 @@ namespace HelloWorld.Controller;
 
 public class EditableAnimatorController
 {
+    internal long OriginalPathId { get; set; }
     public string NamedId { get; }
     public EditableAnimatorController(string namedId) => NamedId = namedId;
 
@@ -44,10 +45,13 @@ public class EditableAnimatorController
         }
     }
 
-    internal static EditableAnimatorController ReadFromSerialized(AssetTypeValueField controllerBaseField)
+    internal static EditableAnimatorController ReadFromSerialized(
+        long controllerPathId,
+        AssetTypeValueField controllerBaseField)
     {
         string name = controllerBaseField["m_Name"].AsString;
         EditableAnimatorController editableController = new(name);
+        editableController.OriginalPathId = controllerPathId;
 
         Dictionary<uint, string> tosEntries = new();
         AssetTypeValueField tos = controllerBaseField["m_TOS"]["Array"];

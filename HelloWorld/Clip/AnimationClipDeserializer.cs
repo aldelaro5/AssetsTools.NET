@@ -26,11 +26,13 @@ internal class SerializedCurveKey
 public static class AnimationClipDeserializer
 {
     public static EditableAnimationClip ReadFromSerialized(
+        long clipPathId,
         AssetTypeValueField clip,
         AssetsManager assetsManager,
         AssetsFileInstance globalManagerAssetsFileInstance)
     {
         EditableAnimationClip editableClip = new(clip["m_Name"].AsString);
+        editableClip.OriginalPathId = clipPathId;
         AssetTypeValueField muscleClip = clip["m_MuscleClip"];
         editableClip.Loop = muscleClip["m_LoopTime"].AsBool;
         foreach (AssetTypeValueField animationEvent in clip["m_Events"]["Array"])
