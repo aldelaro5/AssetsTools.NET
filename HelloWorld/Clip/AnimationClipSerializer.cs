@@ -68,11 +68,11 @@ public static class AnimationClipSerializer
             events.Children.Add(newEvent);
         }
 
-        List<EditableAnimationCurve> constantCurves = editableClip.AnimationCurves
-            .Where(x => x.GetKeyFrameTimes().Count > 0 && x.IsConstantCurve.Value)
+        List<EditableAnimationCurve> constantCurves = editableClip.FilteredCurves.Value
+            .Where(x => x.IsConstantCurve.Value)
             .ToList();
-        List<EditableAnimationCurve> nonConstantCurves = editableClip.AnimationCurves
-            .Where(x => x.GetKeyFrameTimes().Count > 0 && !x.IsConstantCurve.Value)
+        List<EditableAnimationCurve> nonConstantCurves = editableClip.FilteredCurves.Value
+            .Where(x => !x.IsConstantCurve.Value)
             .ToList();
         List<EditableAnimationCurve> orderedCurves =
         [
