@@ -33,19 +33,6 @@ public class EditableAnimatorController
         controllerBaseField["m_AnimationClips"]["Array"].Children.Clear();
     }
 
-    public static void WireAnimationClipPPtr(AssetTypeValueField prototype, AssetTypeValueField original)
-    {
-        AssetTypeValueField prototypeAnimationClips = prototype["m_AnimationClips"]["Array"];
-        AssetTypeValueField animationClips = original["m_AnimationClips"]["Array"];
-        foreach (AssetTypeValueField animationClip in animationClips)
-        {
-            AssetTypeValueField newAnimationClip = ValueBuilder.DefaultValueFieldFromArrayTemplate(prototypeAnimationClips);
-            newAnimationClip["m_FileID"].AsInt = 0;//1;
-            newAnimationClip["m_PathID"].AsInt = animationClip["m_PathID"].AsInt;
-            prototypeAnimationClips.Children.Add(newAnimationClip);
-        }
-    }
-
     internal static EditableAnimatorController ReadFromSerialized(
         long controllerPathId,
         AssetTypeValueField controllerBaseField,
