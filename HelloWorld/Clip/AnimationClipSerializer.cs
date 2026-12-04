@@ -53,7 +53,7 @@ public static class AnimationClipSerializer
     internal static void SerializeToUnity(
         EditableAnimationClip editableClip,
         AssetTypeValueField clipPrototype,
-        AssetsFileInstance globalManagerAssetsFileInstance)
+        Dictionary<string, AssetPPtr> scriptNamesToPPtrs)
     {
         clipPrototype["m_Name"].AsString = editableClip.Name;
         clipPrototype["m_HasGenericRootTransform"].AsBool = editableClip.AnimationCurves
@@ -95,7 +95,7 @@ public static class AnimationClipSerializer
         foreach (EditableAnimationCurve animationCurve in orderedCurves)
         {
             AssetTypeValueField newBinding = ValueBuilder.DefaultValueFieldFromArrayTemplate(curveBindings);
-            animationCurve.SerializeBindingToUnity(newBinding);
+            animationCurve.SerializeBindingToUnity(newBinding, scriptNamesToPPtrs);
             curveBindings.Children.Add(newBinding);
         }
 

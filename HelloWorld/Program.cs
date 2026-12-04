@@ -27,11 +27,12 @@ ClassDatabaseFile classDatabaseFile = classPackageFile.GetClassDatabase(globalMa
 manager.LoadClassDatabaseFromPackage(globalManagersFile.Metadata.UnityVersion);
 manager.MonoTempGenerator = new MonoCecilTempGenerator("/home/aldelaro5/.steam/steam/steamapps/common/Bug Fables/Bug Fables_Data/Managed");
 
-AssetFileInfo resourceManage = globalManagersFile.GetAssetsOfType(AssetClassID.ResourceManager)[0];
-AssetTypeValueField resourceManagerBaseField = manager.GetBaseField(globalManagersFileInstance, resourceManage);
+// AssetFileInfo resourceManage = globalManagersFile.GetAssetsOfType(AssetClassID.ResourceManager)[0];
+// AssetTypeValueField resourceManagerBaseField = manager.GetBaseField(globalManagersFileInstance, resourceManage);
 // AssetTypeValueField resourcesContainers = resourceManagerBaseField["m_Container.Array"];
 List<AssetFileInfo> controllers = resourcesFile.GetAssetsOfType(AssetClassID.AnimatorController);
 List<AssetFileInfo> clips = resourcesFile.GetAssetsOfType(AssetClassID.AnimationClip);
+List<AssetFileInfo> scripts = globalManagerAssetsFileInstance.file.GetAssetsOfType(AssetClassID.MonoScript);
 // Dictionary<long, string> resourcesPathByPathId = resourcesContainers.Children
 //     .Where(x => x[1]["m_FileID"].AsInt == 4)
 //     .ToDictionary(
@@ -114,6 +115,15 @@ AssetTypeValueField controllerPrototype = beeControllerBaseField.Clone();
 AssetTypeValueField blendTreeConstantClonedPrototype = EditableAnimatorController.MakeBlendTreeConstantPrototype(controllerPrototype);
 EditableAnimatorController.MakeControllerPrototype(controllerPrototype);
 
+Dictionary<string, AssetPPtr> scriptNamesToPptr = [];
+foreach (AssetFileInfo scriptFile in scripts)
+{
+    AssetTypeValueField script = manager.GetBaseField(globalManagerAssetsFileInstance, scriptFile);
+    if (script["m_AssemblyName"].AsString != "Assembly-CSharp.dll")
+        continue;
+    scriptNamesToPptr.Add(script["m_Name"].AsString, new(1, scriptFile.PathId));
+}
+
 foreach (EditableAnimatorController editableController in editableControllers)
 {
     // string name = data[0].AsString;
@@ -133,7 +143,7 @@ foreach (EditableAnimatorController editableController in editableControllers)
         clipPrototype,
         newFile,
         classDatabaseFile,
-        globalManagerAssetsFileInstance);
+        scriptNamesToPptr);
     
     AssetFileInfo newFileInfo = AssetFileInfo.Create(
         newFile,

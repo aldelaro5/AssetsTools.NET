@@ -46,7 +46,7 @@ public class EditableAnimatorState
         AssetTypeValueField clipPrototype,
         AssetsFile newFile,
         ClassDatabaseFile classDatabaseFile,
-        AssetsFileInstance globalManagerAssetsFileInstance)
+        Dictionary<string, AssetPPtr> scriptNamesToPPtrs)
     {
         uint crc32Name = Crc32Algorithm.HashUtf8(NamedId);
         string statePath = $"Base Layer.{NamedId}";
@@ -69,7 +69,7 @@ public class EditableAnimatorState
         if (Clip is not null)
         {
             AssetTypeValueField newClip = clipPrototype.Clone();
-            AnimationClipSerializer.SerializeToUnity(Clip, newClip, globalManagerAssetsFileInstance);
+            AnimationClipSerializer.SerializeToUnity(Clip, newClip, scriptNamesToPPtrs);
     
             AssetFileInfo newFileInfo = AssetFileInfo.Create(
                 newFile,
