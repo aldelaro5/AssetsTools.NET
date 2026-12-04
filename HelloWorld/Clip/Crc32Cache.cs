@@ -140,7 +140,21 @@ public static class Crc32Cache
     
     public static readonly Dictionary<uint, string> GameObjectPaths = new() { { 0, string.Empty } };
     
-    public static void AddGameObjectPathsToCacheRecursive(
+    public static void Init(AssetsFileInstance resourcesFileInstance, AssetsManager manager)
+    {
+        foreach (AssetFileInfo animatorFile in resourcesFileInstance.file.GetAssetsOfType(AssetClassID.Animator))
+        {
+            AssetTypeValueField animator = manager.GetBaseField(resourcesFileInstance, animatorFile);
+            AssetPPtr pPtr = AssetPPtr.FromField(animator["m_GameObject"]);
+            if (pPtr.IsNull())
+                continue;
+            AssetFileInfo gameObjectFile = resourcesFileInstance.file.GetAssetInfo(pPtr.PathId);
+            AssetTypeValueField gameObject = manager.GetBaseField(resourcesFileInstance, gameObjectFile);
+            AddGameObjectPathsToCacheRecursive(manager, resourcesFileInstance, gameObject, "");
+        }
+    }
+
+    private static void AddGameObjectPathsToCacheRecursive(
         AssetsManager manager,
         AssetsFileInstance resourcesFileInstance,
         AssetTypeValueField parentGameObject,

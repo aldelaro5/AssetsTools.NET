@@ -39,17 +39,7 @@ List<AssetFileInfo> clips = resourcesFile.GetAssetsOfType(AssetClassID.Animation
 //     x => x[1]["m_PathID"].AsLong,
 //     x => x[0].AsString);
 
-foreach (AssetFileInfo animatorFile in resourcesFile.GetAssetsOfType(AssetClassID.Animator))
-{
-    AssetTypeValueField animator = manager.GetBaseField(resourcesFileInstance, animatorFile);
-    AssetPPtr pPtr = AssetPPtr.FromField(animator["m_GameObject"]);
-    if (pPtr.IsNull())
-        continue;
-    AssetFileInfo gameObjectFile = resourcesFile.GetAssetInfo(pPtr.PathId);
-    AssetTypeValueField gameObject = manager.GetBaseField(resourcesFileInstance, gameObjectFile);
-    Crc32Cache.AddGameObjectPathsToCacheRecursive(manager, resourcesFileInstance, gameObject, "");
-}
-
+Crc32Cache.Init(resourcesFileInstance, manager);
 MonoScriptCache.Init(globalManagerAssetsFileInstance, manager);
 
 List<EditableAnimatorController> editableControllers = [];
