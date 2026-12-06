@@ -23,7 +23,7 @@ AssetsFileInstance globalManagerAssetsFileInstance = manager.LoadAssetsFileFromB
 
 AssetsFile resourcesFile = resourcesFileInstance.file;
 AssetsFile globalManagersFile = globalManagersFileInstance.file;
-ClassDatabaseFile classDatabaseFile = classPackageFile.GetClassDatabase(globalManagersFile.Metadata.UnityVersion);
+// ClassDatabaseFile classDatabaseFile = classPackageFile.GetClassDatabase(globalManagersFile.Metadata.UnityVersion);
 
 manager.LoadClassDatabaseFromPackage(globalManagersFile.Metadata.UnityVersion);
 manager.MonoTempGenerator = new MonoCecilTempGenerator("/home/aldelaro5/.steam/steam/steamapps/common/Bug Fables/Bug Fables_Data/Managed");
@@ -126,13 +126,13 @@ foreach (EditableAnimatorController editableController in editableControllers)
         blendTreeConstantClonedPrototype,
         clipPrototype,
         newFile,
-        classDatabaseFile);
+        manager.ClassDatabase);
     
     AssetFileInfo newFileInfo = AssetFileInfo.Create(
         newFile,
         editableController.OriginalPathId,
         (int)AssetClassID.AnimatorController,
-        classDatabaseFile);
+        manager.ClassDatabase);
     newFileInfo.SetNewData(newController);
     newFile.AssetInfos.Add(newFileInfo);
 }
